@@ -8,6 +8,7 @@
   // cfg wordt doorgegeven aan Engine.chooseMove.
   // depth/margin/temp/blunder: zwakke spelers die bewust fouten maken.
   // maxDepth/timeMs: volledige rekenkracht met een tijdslimiet.
+  // variety: kies willekeurig uit zetten die hooguit zoveel centipionnen slechter zijn dan de beste.
   const OPPONENTS = [
     {
       id: 'piet', name: 'Piet de Pion', glyph: '♟',
@@ -37,31 +38,31 @@
       id: 'daan', name: 'Daan Dame', glyph: '♛',
       about: 'Straft slordige zetten bijna altijd af.',
       goal: 'Vraag je bij elke zet van Daan af: wat dreigt hij?',
-      cfg: { maxDepth: 3, timeMs: 300 },
+      cfg: { maxDepth: 3, timeMs: 300, variety: 45 },
     },
     {
       id: 'kim', name: 'Kim Koning', glyph: '♚',
       about: 'Rekent een paar zetten vooruit en ziet korte combinaties.',
       goal: 'Bekijk eerst alle schaakjes, dan alle slagzetten, dan alle dreigingen.',
-      cfg: { maxDepth: 4, timeMs: 500 },
+      cfg: { maxDepth: 4, timeMs: 500, variety: 35 },
     },
     {
       id: 'ria', name: 'Clubkampioen Ria', glyph: '♖',
       about: 'Sterk tactisch en maakt zelden een fout.',
       goal: 'Maak een plan: val zwakke pionnen aan en bezet open lijnen met je torens.',
-      cfg: { maxDepth: 5, timeMs: 900 },
+      cfg: { maxDepth: 5, timeMs: 900, variety: 25 },
     },
     {
       id: 'max', name: 'Meester Max', glyph: '♕',
       about: 'Rekent diep. Elke onnauwkeurigheid wordt gestraft.',
       goal: 'Wissel af naar een gewonnen eindspel: actieve koning en vrijpionnen.',
-      cfg: { maxDepth: 7, timeMs: 1600 },
+      cfg: { maxDepth: 7, timeMs: 1600, variety: 18 },
     },
     {
       id: 'gijs', name: 'Grootmeester Gijs', glyph: '♔',
       about: 'De sterkste stand van deze engine.',
       goal: 'Alles wat je geleerd hebt komt samen. Kun jij hem verslaan?',
-      cfg: { maxDepth: 12, timeMs: 3000 },
+      cfg: { maxDepth: 12, timeMs: 3000, variety: 12 },
     },
   ];
 

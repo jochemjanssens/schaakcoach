@@ -319,11 +319,12 @@
   const LEVELS = {
     1: { name: 'Beginner', depth: 1, margin: 160, temp: 70, blunder: 0.18, blunderMargin: 450 },
     2: { name: 'Leerling', depth: 2, margin: 70, temp: 30, blunder: 0.06, blunderMargin: 220 },
-    3: { name: 'Clubspeler', maxDepth: 5, timeMs: 700 },
-    4: { name: 'Sterk', maxDepth: 10, timeMs: 2000 },
+    3: { name: 'Clubspeler', maxDepth: 5, timeMs: 700, variety: 30 },
+    4: { name: 'Sterk', maxDepth: 10, timeMs: 2000, variety: 15 },
   };
 
-  function chooseMove(pos, level) {
+  /** history: optionele lijst met stellingssleutels (pos.key()) van de partij tot nu toe. */
+  function chooseMove(pos, level, history) {
     const L = (level && typeof level === 'object') ? level : (LEVELS[level] || LEVELS[2]);
     if (L.depth) {
       const list = rootScores(pos, L.depth);
@@ -337,8 +338,67 @@
       for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) return cands[i].move; }
       return cands[0].move;
     }
-    const res = think(pos, { maxDepth: L.maxDepth, timeMs: L.timeMs, minDepth: 2 });
-    return res && res.move;
+    if (!L.variety) {
+      const res = think(pos, { maxDepth: L.maxDepth, timeMs: L.timeMs, minDepth: 2 });
+      return res && res.move;
+    }
+    return variedMove(pos, L, history);
+  }
+
+  function pickWeighted(cands, temp) {
+    const best = Math.max(...cands.map(c => c.score));
+    const w = cands.map(c => Math.exp((c.score - best) / temp));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0);
+    for (let i = 0; i < cands.length; i++) { r -= w[i]; if (r <= 0) return cands[i]; }
+    return cands[0];
+  }
+
+  /**
+   * Sterke tegenstander met variatie: zoek de beste zet en kies daarna willekeurig
+   * uit de zetten die hooguit `variety` centipionnen slechter zijn.
+   * Bij voordeel worden zetten die een eerdere stelling herhalen vermeden.
+   */
+  function variedMove(pos, L, history) {
+    const start = Date.now();
+    const res = think(pos, { maxDepth: L.maxDepth, timeMs: L.timeMs * 0.65, minDepth: 2 });
+    if (!res) return null;
+    if (Math.abs(res.score) > MATE - 1000) return res.move; // mat: geen experimenten
+
+    const seen = new Set(history || []);
+    const margin = L.variety + (pos.fullmove <= 6 ? 25 : 0); // meer variatie in de opening
+    const avoidRepeat = res.score > 30 && seen.size > 0;
+    const floor = res.score - Math.max(margin, avoidRepeat ? 60 : 0);
+    const p = pos.clone();
+    const S = newState(p, start + L.timeMs * 1.25);
+    S.canAbort = true;
+    const childDepth = Math.max(1, res.depth - 1);
+
+    const cands = [];
+    for (const m of p.moves()) {
+      const isBest = m.from === res.move.from && m.to === res.move.to && (m.promotion || '') === (res.move.promotion || '');
+      p.make(m);
+      const repeats = seen.has(p.key());
+      let score;
+      if (isBest) score = res.score;
+      else {
+        // smal zoekvenster: alleen weten of de zet binnen de marge valt
+        score = -search(S, childDepth, -(res.score + 1), -floor, 1);
+      }
+      p.unmake();
+      if (S.abort) break;
+      if (score > floor) cands.push({ move: m, score: Math.min(score, res.score), repeats });
+    }
+    if (!cands.length) return res.move;
+
+    let pool = cands.filter(c => c.score >= res.score - margin);
+    if (avoidRepeat) {
+      const fresh = cands.filter(c => !c.repeats);
+      if (fresh.length) pool = fresh.filter(c => c.score >= res.score - margin).length
+        ? fresh.filter(c => c.score >= res.score - margin)
+        : [fresh.reduce((a, b) => (b.score > a.score ? b : a))];
+    }
+    if (!pool.length) return res.move;
+    return pickWeighted(pool, Math.max(4, margin / 2)).move;
   }
 
   const Engine = { MATE, VAL, LEVELS, evaluate, think, evalAfterMove, rootScores, chooseMove };

@@ -464,7 +464,7 @@
     setTimeout(() => {
       if (gen !== state.gen) return;
       const g = state.game;
-      const choice = Engine.chooseMove(g, engineConfig());
+      const choice = Engine.chooseMove(g, engineConfig(), state.keys);
       const m = g.moves().find(x => sameMove(x, choice));
       if (!m) { state.busy = false; render(); return; }
       const san = g.san(m);
