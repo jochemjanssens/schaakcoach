@@ -1,0 +1,43 @@
+# Schaakcoach
+
+**Speel online:** https://jochemjanssens.github.io/schaakcoach/
+
+Een website om te leren schaken. Je speelt tegen de computer en na **elke zet** beoordeelt de coach je zet en legt uit waarom die goed of fout was.
+
+## Starten
+
+Open `index.html` in je browser (dubbelklikken werkt). Er is geen installatie of internetverbinding nodig.
+
+Liever via een lokale server:
+
+```bash
+python3 -m http.server 8765
+```
+
+en ga naar http://localhost:8765.
+
+## Wat zit erin
+
+- **Feedback per zet**: Beste zet, Uitstekend, Goed, Onnauwkeurig, Fout, Blunder, Gemiste kans of Enige zet, met uitleg:
+  - welk stuk je liet hangen en hoe de tegenstander het slaat
+  - gemiste kansen: onbeschermde stukken, vorken, mat
+  - wat de beste zet was (groene pijl) en de dreiging van de tegenstander (rode pijl)
+  - openingstips: centrum, ontwikkelen, rokeren, niet te vroeg met de dame
+- **Opnieuw proberen** na een fout, met een tip in de goede richting
+- **Roadmap** met 9 tegenstanders die steeds sterker worden, elk met een eigen leerdoel. Versla er een om de volgende vrij te spelen en verdien tot drie sterren per tegenstander
+- **Hint** in twee stappen: eerst welk stuk, daarna de zet
+- 4 niveaus voor de tegenstander, spelen met wit of zwart, evaluatiebalk, zet terugnemen
+- Samenvatting met je nauwkeurigheid aan het einde van de partij
+- De partij wordt automatisch bewaard in je browser (localStorage): sluit je de pagina, dan ga je de volgende keer verder waar je was, inclusief alle feedback. **Nieuwe partij** begint opnieuw.
+
+## Code
+
+| Bestand | Inhoud |
+|---|---|
+| `js/chess.js` | Schaakregels en zetgeneratie (getest met perft) |
+| `js/engine.js` | Engine: evaluatie en alfa-bèta zoeken |
+| `js/coach.js` | Beoordeling van zetten en uitleg in het Nederlands |
+| `js/roadmap.js` | Tegenstanders van de roadmap, sterren en voortgang |
+| `js/app.js` | Bord, invoer en spelverloop |
+
+Een eigen stelling laden kan in de console: `schaakcoach.loadFen('<FEN>')`.
