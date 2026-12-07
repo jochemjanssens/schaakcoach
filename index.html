@@ -13,6 +13,7 @@
     <nav class="tabs" aria-label="Weergave">
       <button class="tab active" data-view="play">Spelen</button>
       <button class="tab" data-view="roadmap">Roadmap</button>
+      <button class="tab" data-view="puzzles">Puzzels</button>
     </nav>
   </header>
 
@@ -33,6 +34,33 @@
       <button class="btn" id="btnFree">Vrij spelen op eigen niveau</button>
       <button class="btn" id="btnResetProgress">Voortgang wissen</button>
     </div>
+  </section>
+
+  <section class="puzzles" id="puzzlesView" hidden>
+    <div class="rm-head">
+      <div>
+        <h1>Puzzels</h1>
+        <p>Train je tactiek. In elke puzzel is er één zet die wint: mat zetten of materiaal winnen. De puzzels komen uit echte partijen en zijn door de engine gecontroleerd.</p>
+      </div>
+      <div class="rm-progress">
+        <span id="pzCount"></span>
+        <div class="rm-bar"><div id="pzBarFill"></div></div>
+        <div class="note" id="pzStreak"></div>
+      </div>
+    </div>
+    <div class="pz-toolbar">
+      <div class="chips" id="pzFilters" role="group" aria-label="Thema"></div>
+      <div class="pz-tools">
+        <select id="pzLevel" aria-label="Moeilijkheid">
+          <option value="0">Alle niveaus</option>
+          <option value="1">Makkelijk</option>
+          <option value="2">Gemiddeld</option>
+          <option value="3">Moeilijk</option>
+        </select>
+        <button class="btn primary" id="btnNextPuzzle">Volgende puzzel ▶</button>
+      </div>
+    </div>
+    <div class="pz-grid" id="pzGrid"></div>
   </section>
 
   <main class="layout" id="playView">
@@ -113,6 +141,7 @@
   <script src="js/engine.js"></script>
   <script src="js/coach.js"></script>
   <script src="js/roadmap.js"></script>
+  <script src="js/puzzles.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

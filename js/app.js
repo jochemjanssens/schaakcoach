@@ -70,6 +70,7 @@
   function levelName() { return Engine.LEVELS[state.level].name; }
   function roadmapOpp() { return state.mode.type === 'roadmap' ? Roadmap.OPPONENTS[state.mode.idx] : null; }
   function opponentLabel() {
+    if (state.mode.type === 'puzzle') return 'Tegenstander';
     const o = roadmapOpp();
     return o ? `${o.name} (niveau ${state.mode.idx + 1})` : `Computer (${levelName()})`;
   }
@@ -113,7 +114,7 @@
     renderMoveList();
     renderButtons();
     const o = roadmapOpp();
-    $('optLevel').disabled = !!o;
+    $('optLevel').disabled = !!o || state.mode.type === 'puzzle';
     $('levelNote').textContent = o
       ? `Je speelt de roadmap tegen ${o.name}. Vrij spelen op eigen niveau kan via Roadmap.`
       : 'Kleur wordt toegepast bij een nieuwe partij.';
@@ -174,7 +175,7 @@
 
   function renderEval() {
     const bar = $('evalbar');
-    bar.classList.toggle('hidden', !state.opts.eval);
+    bar.classList.toggle('hidden', !state.opts.eval || state.mode.type === 'puzzle');
     bar.classList.toggle('flipped', state.flipped);
     const s = state.evalWhite;
     const pct = Coach.winProb(s) * 100;
@@ -186,15 +187,18 @@
   function renderMoveList() {
     const el = $('moveList');
     if (!state.entries.length) { el.innerHTML = '<div class="empty">Nog geen zetten gespeeld.</div>'; return; }
+    // Begint de stelling met zwart aan zet (puzzels), dan blijft het eerste witte vakje leeg.
+    const start = new Chess(state.startFen || Chess.START_FEN);
+    const off = start.turn === 'b' ? 1 : 0;
     let html = '';
-    for (let i = 0; i < state.entries.length; i += 2) {
-      html += `<div class="mrow"><span class="num">${i / 2 + 1}.</span>${cell(i)}${cell(i + 1)}</div>`;
+    for (let j = 0; j < state.entries.length + off; j += 2) {
+      html += `<div class="mrow"><span class="num">${start.fullmove + j / 2}.</span>${cell(j - off)}${cell(j + 1 - off)}</div>`;
     }
     el.innerHTML = html;
     el.scrollTop = el.scrollHeight;
 
     function cell(i) {
-      const e = state.entries[i];
+      const e = i >= 0 ? state.entries[i] : null;
       if (!e) return '<span></span>';
       const fb = e.fb;
       const icon = fb ? `<span class="ic" style="background:${fb.color}" title="${fb.label}">${fb.icon}</span>` : '';
@@ -274,6 +278,7 @@
 
   function newGame(mode) {
     state.gen++;
+    leavePuzzle();
     if (mode && mode.type) state.mode = mode;
     state.aids = 0;
     const c = $('optColor').value;
@@ -376,6 +381,7 @@
   }
 
   function doUserMove(m) {
+    if (state.mode.type === 'puzzle') { puzzleMove(m); return; }
     const g = state.game;
     const before = g.clone();
     const prevUser = [...state.entries].reverse().find(e => e.by === 'user');
@@ -514,6 +520,7 @@
 
   function hint() {
     if (!canInteract()) return;
+    if (state.mode.type === 'puzzle') { puzzleHint(); return; }
     const g = state.game;
     if (state.hintStage === 0) {
       state.busy = true;
@@ -682,7 +689,7 @@
   const GAME_KEY = 'schaakcoach-game';
 
   function saveGame() {
-    if (!state.game) return;
+    if (!state.game || state.mode.type === 'puzzle') return; // puzzels overschrijven je partij niet
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
         v: 1,
@@ -723,6 +730,7 @@
     }
 
     state.gen++;
+    leavePuzzle();
     Object.assign(state, {
       game, keys, entries,
       startFen: data.startFen || Chess.START_FEN,
@@ -809,13 +817,23 @@
 
   function showView(v) {
     $('roadmapView').hidden = v !== 'roadmap';
+    $('puzzlesView').hidden = v !== 'puzzles';
     $('playView').hidden = v !== 'play';
-    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === v));
+    const tab = v === 'play' && state.mode.type === 'puzzle' ? 'puzzles' : v;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
     if (v === 'roadmap') renderRoadmap();
+    if (v === 'puzzles') renderPuzzles();
     window.scrollTo(0, 0);
   }
 
-  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => showView(t.dataset.view)));
+  document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+    const v = t.dataset.view;
+    if (v === 'play' && state.mode.type === 'puzzle') {
+      // terug naar je eigen partij
+      if (!restoreGame()) newGame({ type: 'free' });
+    }
+    showView(v);
+  }));
 
   $('rmPath').addEventListener('click', e => {
     const b = e.target.closest('[data-play]');
@@ -843,6 +861,374 @@
     b.classList.remove('danger');
     Roadmap.reset();
     renderRoadmap();
+  });
+
+  // ------------------------------------------------------------ puzzels
+
+  const PUZ = window.PUZZLES || [];
+  const THEMES = {
+    mate1: { label: 'Mat in 1', goal: 'Zet de koning in één zet mat.' },
+    mate2: { label: 'Mat in 2', goal: 'Geef mat in twee zetten. Zoek een zet die de tegenstander geen keus laat, vaak een schaak.' },
+    mate3: { label: 'Mat in 3', goal: 'Geef mat in drie zetten. Begin met de meest dwingende zetten: schaakjes.' },
+    fork: { label: 'Vork', goal: 'Val met één stuk twee stukken tegelijk aan. De tegenstander kan er maar één redden.' },
+    pin: { label: 'Penning', goal: 'Val een stuk aan dat niet weg kan, omdat er een waardevoller stuk achter staat.' },
+    skewer: { label: 'Spies', goal: 'Val een waardevol stuk aan. Als het wegloopt, win je het stuk dat erachter staat.' },
+    discovered: { label: 'Aftrekaanval', goal: 'Zet een stuk opzij, zodat een stuk erachter ineens aanvalt. Zo dreig je twee dingen tegelijk.' },
+    hanging: { label: 'Hangend stuk', goal: 'Er staat een stuk van de tegenstander niet (goed) gedekt. Pak het!' },
+    promotion: { label: 'Promotie', goal: 'Breng een pion naar de laatste rij en maak er een dame van.' },
+    material: { label: 'Materiaal winnen', goal: 'Vind de combinatie die materiaal wint. Kijk eerst naar schaakjes en slagzetten.' },
+  };
+  const THEME_ORDER = ['mate1', 'mate2', 'mate3', 'hanging', 'fork', 'pin', 'skewer', 'discovered', 'promotion', 'material'];
+  const LEVELS_PZ = { 1: 'Makkelijk', 2: 'Gemiddeld', 3: 'Moeilijk' };
+  const PZ_KEY = 'schaakcoach-puzzles';
+  const isMateScore = s => Math.abs(s) > Engine.MATE - 1000;
+  const mateInScore = s => Math.ceil((Engine.MATE - Math.abs(s)) / 2);
+
+  function loadPz() {
+    try {
+      const d = JSON.parse(localStorage.getItem(PZ_KEY) || '{}') || {};
+      return { solved: d.solved || {}, streak: d.streak || 0, best: d.best || 0 };
+    } catch (err) { return { solved: {}, streak: 0, best: 0 }; }
+  }
+  function savePz(d) { try { localStorage.setItem(PZ_KEY, JSON.stringify(d)); } catch (err) { /* negeren */ } }
+
+  function fromUci(g, u) {
+    return g.moves().find(m => sqName(m.from) === u.slice(0, 2) && sqName(m.to) === u.slice(2, 4) && (m.promotion || '') === (u[4] || ''));
+  }
+
+  function leavePuzzle() {
+    document.body.classList.remove('puzzle-mode');
+    state.puzzle = null;
+    if (state.mode.type === 'puzzle') state.mode = { type: 'free' };
+  }
+
+  /** Stelling waarin de speler aan zet is (na de eventuele voorafgaande zet). */
+  function puzzlePosition(pz) {
+    const g = new Chess(pz.fen);
+    if (pz.pre) g.make(fromUci(g, pz.pre));
+    return g;
+  }
+
+  function lvlDots(n) { return [1, 2, 3].map(k => k <= n ? '●' : '<span class="off">●</span>').join(''); }
+
+  function miniBoard(pz) {
+    const g = puzzlePosition(pz);
+    const flip = g.turn === 'b';
+    let h = '';
+    for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+      const sq = flip ? (7 - r) * 8 + (7 - f) : r * 8 + f;
+      const p = g.board[sq];
+      const light = ((sq >> 3) + (sq & 7)) % 2 === 0;
+      h += `<i class="${light ? 'l' : 'd'}${p ? ' ' + colorOf(p) : ''}">${p ? FILL[typeOf(p)] + VS : ''}</i>`;
+    }
+    return { html: `<div class="mini" aria-hidden="true">${h}</div>`, turn: g.turn };
+  }
+
+  state.pzFilter = 'all';
+
+  function filteredPuzzles() {
+    const lvl = Number($('pzLevel').value);
+    return PUZ.filter(p => (state.pzFilter === 'all' || p.theme === state.pzFilter) && (!lvl || p.level === lvl));
+  }
+
+  function renderPuzzles() {
+    const prog = loadPz();
+    const solvedN = PUZ.filter(p => prog.solved[p.id]).length;
+    $('pzCount').textContent = `${solvedN} van ${PUZ.length} opgelost`;
+    $('pzBarFill').style.width = (PUZ.length ? solvedN / PUZ.length * 100 : 0) + '%';
+    $('pzStreak').textContent = `Reeks zonder fouten: ${prog.streak} · record: ${prog.best}`;
+    const counts = {};
+    PUZ.forEach(p => { counts[p.theme] = (counts[p.theme] || 0) + 1; });
+    $('pzFilters').innerHTML = [`<button class="chip ${state.pzFilter === 'all' ? 'active' : ''}" data-f="all">Alles<span class="n">${PUZ.length}</span></button>`]
+      .concat(THEME_ORDER.filter(t => counts[t]).map(t =>
+        `<button class="chip ${state.pzFilter === t ? 'active' : ''}" data-f="${t}">${THEMES[t].label}<span class="n">${counts[t]}</span></button>`)).join('');
+    const list = filteredPuzzles();
+    $('pzGrid').innerHTML = list.length ? list.map(p => {
+      const st = prog.solved[p.id];
+      const mb = miniBoard(p);
+      return `<button class="pz-card ${st ? 's-' + st : ''}" data-pz="${p.id}" aria-label="Puzzel ${p.id}, ${THEMES[p.theme].label}">
+        ${mb.html}
+        <span class="pz-meta"><b>#${p.id}</b><span class="pz-status">${st ? '✓' : ''}</span></span>
+        <span class="pz-meta">${THEMES[p.theme].label}</span>
+        <span class="pz-sub"><span>${mb.turn === 'w' ? 'Wit' : 'Zwart'} aan zet</span><span class="lvl-dots" title="${LEVELS_PZ[p.level]}">${lvlDots(p.level)}</span></span>
+      </button>`;
+    }).join('') : '<p class="pz-empty">Geen puzzels met deze filters.</p>';
+  }
+
+  function nextPuzzleId(afterId) {
+    const prog = loadPz();
+    const list = filteredPuzzles().length ? filteredPuzzles() : PUZ;
+    const open = list.filter(p => !prog.solved[p.id]);
+    const pool = open.length ? open : list;
+    const after = pool.find(p => p.id > (afterId || 0));
+    return (after || pool[0] || {}).id;
+  }
+
+  function startPuzzle(id) {
+    const pz = PUZ.find(p => p.id === id);
+    if (!pz) return;
+    state.gen++;
+    state.mode = { type: 'puzzle', id };
+    const g = new Chess(pz.fen);
+    Object.assign(state, {
+      game: g, startFen: pz.fen, entries: [], keys: [g.key()], lastMove: null, selected: null,
+      arrows: [], busy: false, awaiting: false, result: null, evalWhite: 0,
+      hintStage: 0, hintMove: null, hintUsed: false, shownEntry: -1,
+    });
+    state.playerColor = pz.pre ? opp(g.turn) : g.turn;
+    state.flipped = state.playerColor === 'b';
+    state.puzzle = { pz, ply: 0, onLine: true, done: 0, mistakes: 0, helped: false, gaveUp: false, nextReply: null };
+    $('promo').hidden = true;
+    document.body.classList.add('puzzle-mode');
+    showView('play');
+    puzzleIntro();
+    setActions(puzzleActions());
+    if (pz.pre) {
+      state.busy = true;
+      render();
+      setStatus('De tegenstander zet…', true);
+      const gen = state.gen;
+      setTimeout(() => {
+        if (gen !== state.gen) return;
+        playOpponent(fromUci(state.game, pz.pre));
+        state.busy = false;
+        setStatus('Jij bent aan zet.');
+        render();
+      }, 700);
+    } else {
+      setStatus('Jij bent aan zet.');
+      render();
+    }
+  }
+
+  function puzzleIntro(extra) {
+    const P = state.puzzle, t = THEMES[P.pz.theme];
+    const kleur = state.playerColor === 'w' ? 'Wit' : 'Zwart';
+    const left = P.pz.moves - P.done;
+    $('feedback').innerHTML = `
+      <div class="pz-head"><span class="pz-tag">${t.label}</span><span class="pz-tag">${LEVELS_PZ[P.pz.level]}</span><span class="note" style="margin:0">Puzzel #${P.pz.id}</span></div>
+      <p class="fb-headline">${kleur} aan zet${P.pz.moves > 1 ? ` · ${left} ${left === 1 ? 'zet' : 'zetten'} te gaan` : ''}</p>
+      <p>${t.goal}</p>${extra || ''}`;
+  }
+
+  function puzzleActions() {
+    return [
+      { text: '💡 Hint', onClick: () => { if (canInteract()) puzzleHint(); } },
+      { text: 'Toon oplossing', onClick: puzzleShowSolution },
+      { text: 'Naar puzzels', onClick: () => showView('puzzles') },
+    ];
+  }
+
+  function playOpponent(m) {
+    const g = state.game;
+    const san = g.san(m);
+    g.make(m);
+    state.keys.push(g.key());
+    state.entries.push({ by: 'engine', san, move: m, fb: null });
+    state.lastMove = m;
+  }
+
+  function puzzleMove(m) {
+    const g = state.game, P = state.puzzle;
+    const before = g.clone();
+    const expected = P.onLine ? fromUci(before, P.pz.line[P.ply]) : null;
+    const san = g.san(m);
+    g.make(m);
+    state.keys.push(g.key());
+    state.entries.push({ by: 'user', san, move: m, fb: null });
+    state.lastMove = m;
+    state.selected = null;
+    state.arrows = [];
+    state.hintStage = 0;
+    state.hintMove = null;
+    if (expected && sameMove(m, expected)) { render(); puzzleCorrect(false); return; }
+    if (!g.moves().length && g.inCheck()) { P.onLine = false; render(); puzzleCorrect(true); return; } // elk mat is goed
+
+    // Afwijkende zet: is die even sterk?
+    state.busy = true;
+    render();
+    setStatus('Even kijken…', true);
+    const gen = state.gen;
+    setTimeout(() => {
+      if (gen !== state.gen) return;
+      const best = Engine.think(before, { maxDepth: 6, timeMs: 600, minDepth: 4 });
+      const d = Math.max(3, best.depth - 1);
+      const mine = Engine.evalAfterMove(before, m, d);
+      let ref = best.score;
+      if (expected) ref = Math.max(ref, Engine.evalAfterMove(before, expected, d).score);
+      const left = P.pz.moves - P.done;
+      const ok = isMateScore(ref) && ref > 0
+        ? isMateScore(mine.score) && mine.score > 0 && mateInScore(mine.score) <= left
+        : mine.score >= ref - 60 && mine.score >= 150;
+      state.busy = false;
+      if (ok) { P.onLine = false; P.nextReply = mine.reply[0] || null; puzzleCorrect(true); }
+      else puzzleWrong(mine.reply[0] || null);
+    }, 40);
+  }
+
+  function puzzleCorrect(alt) {
+    const P = state.puzzle, g = state.game;
+    P.done++;
+    P.ply++;
+    if (P.done >= P.pz.moves || !g.moves().length) { puzzleSolved(); return; }
+    const left = P.pz.moves - P.done;
+    puzzleIntro(`<div class="tip good">✓ ${alt ? 'Ook een sterke zet!' : 'Goed!'} Ga zo door: nog ${left} ${left === 1 ? 'zet' : 'zetten'}.</div>`);
+    state.busy = true;
+    render();
+    setStatus('De tegenstander zet…', true);
+    const gen = state.gen;
+    setTimeout(() => {
+      if (gen !== state.gen) return;
+      let r = null;
+      if (P.onLine) r = fromUci(g, P.pz.line[P.ply]);
+      else {
+        r = P.nextReply ? g.moves().find(x => sameMove(x, P.nextReply)) : null;
+        if (!r) { const t = Engine.think(g, { maxDepth: 5, timeMs: 500, minDepth: 3 }); r = t && g.moves().find(x => sameMove(x, t.move)); }
+      }
+      P.nextReply = null;
+      if (r) { playOpponent(r); P.ply++; }
+      state.busy = false;
+      setStatus('Jij bent aan zet.');
+      render();
+    }, 500);
+  }
+
+  function puzzleWrong(reply) {
+    const P = state.puzzle, g = state.game;
+    P.mistakes++;
+    const r = reply ? g.moves().find(x => sameMove(x, reply)) : null;
+    let msg = '<div class="tip warn">✗ Dat is niet de oplossing.';
+    if (r) {
+      msg += ` De tegenstander antwoordt met <b class="san">${Coach.dutchSan(g.san(r))}</b>.`;
+      state.arrows = [{ from: r.from, to: r.to, color: '#d23c3c', always: true }];
+    }
+    msg += ' Probeer het nog eens.</div>';
+    puzzleIntro(msg);
+    state.busy = true;
+    render();
+    setStatus('Dat werkt niet…');
+    const gen = state.gen;
+    setTimeout(() => {
+      if (gen !== state.gen) return;
+      g.unmake();
+      state.keys.pop();
+      state.entries.pop();
+      const prev = state.entries[state.entries.length - 1];
+      state.lastMove = prev ? prev.move : null;
+      state.arrows = [];
+      state.busy = false;
+      setStatus('Probeer het nog eens.');
+      render();
+    }, 1400);
+  }
+
+  function puzzleTarget() {
+    const P = state.puzzle, g = state.game;
+    if (P.onLine) return fromUci(g, P.pz.line[P.ply]);
+    const t = Engine.think(g, { maxDepth: 6, timeMs: 600, minDepth: 4 });
+    return t && g.moves().find(x => sameMove(x, t.move));
+  }
+
+  function puzzleHint() {
+    const P = state.puzzle, g = state.game;
+    P.helped = true;
+    if (state.hintStage === 0) {
+      state.hintMove = puzzleTarget();
+      if (!state.hintMove) return;
+      state.hintStage = 1;
+      const p = g.board[state.hintMove.from];
+      puzzleIntro(`<div class="tip info">💡 Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(state.hintMove.from)}</b>. Nog een keer op Hint toont de zet.</div>`);
+    } else {
+      state.hintStage = 2;
+      state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
+      puzzleIntro(`<div class="tip info">💡 De zet is <b class="san">${Coach.dutchSan(g.san(state.hintMove))}</b>.</div>`);
+    }
+    render();
+  }
+
+  function puzzleShowSolution() {
+    const P = state.puzzle;
+    if (!P || state.result || state.busy) return;
+    P.helped = true;
+    P.gaveUp = true;
+    state.busy = true;
+    state.arrows = [];
+    state.hintStage = 0;
+    const gen = state.gen;
+    const step = () => {
+      if (gen !== state.gen) return;
+      const g = state.game;
+      const m = puzzleTarget();
+      if (!m) { state.busy = false; puzzleSolved(); return; }
+      state.entries.push({ by: 'user', san: g.san(m), move: m, fb: null });
+      g.make(m);
+      state.keys.push(g.key());
+      state.lastMove = m;
+      P.done++;
+      P.ply++;
+      render();
+      if (P.done >= P.pz.moves || !g.moves().length) { state.busy = false; puzzleSolved(); return; }
+      setTimeout(() => {
+        if (gen !== state.gen) return;
+        const r = P.onLine ? fromUci(g, P.pz.line[P.ply]) : null;
+        const t = r || (() => { const x = Engine.think(g, { maxDepth: 5, timeMs: 400, minDepth: 3 }); return x && g.moves().find(y => sameMove(y, x.move)); })();
+        if (t) { playOpponent(t); P.ply++; }
+        render();
+        setTimeout(step, 700);
+      }, 700);
+    };
+    setStatus('Oplossing…', true);
+    setTimeout(step, 300);
+  }
+
+  function puzzleSolved() {
+    const P = state.puzzle;
+    state.result = { type: 'puzzle' };
+    const prog = loadPz();
+    const clean = !P.gaveUp && P.mistakes === 0 && !P.helped;
+    if (!P.gaveUp) {
+      const prev = prog.solved[P.pz.id];
+      prog.solved[P.pz.id] = (clean || prev === 'clean') ? 'clean' : 'help';
+    }
+    prog.streak = clean ? prog.streak + 1 : 0;
+    prog.best = Math.max(prog.best, prog.streak);
+    savePz(prog);
+
+    const sol = state.entries.filter((e, i) => !(P.pz.pre && i === 0));
+    const line = sol.map(e => `<b class="san">${Coach.dutchSan(e.san)}</b>`).join(' ');
+    const t = THEMES[P.pz.theme];
+    const title = P.gaveUp ? 'Dit was de oplossing' : clean ? '🎉 Opgelost!' : '✓ Opgelost, met wat hulp';
+    const streak = clean ? `<p class="note">Reeks zonder fouten: <b>${prog.streak}</b>${prog.streak === prog.best && prog.streak > 1 ? ' — nieuw record!' : ''}</p>` : '';
+    $('feedback').innerHTML = `
+      <div class="pz-head"><span class="pz-tag">${t.label}</span><span class="pz-tag">${LEVELS_PZ[P.pz.level]}</span><span class="note" style="margin:0">Puzzel #${P.pz.id}</span></div>
+      <p class="fb-headline">${title}</p>
+      <div class="tip info"><b>${t.label}:</b> ${t.goal}</div>
+      <p class="pz-solution">Oplossing: ${line}</p>${streak}`;
+    setStatus(P.gaveUp ? 'Bekijk de oplossing en probeer de volgende.' : 'Puzzel opgelost.');
+    setActions([
+      { text: 'Volgende puzzel ▶', cls: 'primary', onClick: () => startPuzzle(nextPuzzleId(P.pz.id)) },
+      { text: 'Opnieuw', onClick: () => startPuzzle(P.pz.id) },
+      { text: 'Naar puzzels', onClick: () => showView('puzzles') },
+    ]);
+    render();
+  }
+
+  $('pzFilters').addEventListener('click', e => {
+    const c = e.target.closest('[data-f]');
+    if (!c) return;
+    state.pzFilter = c.dataset.f;
+    renderPuzzles();
+  });
+  $('pzLevel').addEventListener('change', renderPuzzles);
+  $('pzGrid').addEventListener('click', e => {
+    const c = e.target.closest('[data-pz]');
+    if (c) startPuzzle(Number(c.dataset.pz));
+  });
+  $('btnNextPuzzle').addEventListener('click', () => {
+    const cur = state.mode.type === 'puzzle' && state.puzzle && !state.result ? state.puzzle.pz.id : null;
+    if (cur) { showView('play'); return; }
+    const id = nextPuzzleId(0);
+    if (id) startPuzzle(id);
   });
 
   window.addEventListener('pagehide', saveGame);

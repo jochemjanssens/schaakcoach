@@ -25,6 +25,7 @@ en ga naar http://localhost:8765.
   - openingstips: centrum, ontwikkelen, rokeren, niet te vroeg met de dame
 - **Opnieuw proberen** na een fout, met een tip in de goede richting
 - **Roadmap** met 9 tegenstanders die steeds sterker worden, elk met een eigen leerdoel. Versla er een om de volgende vrij te spelen en verdien tot drie sterren per tegenstander
+- **Puzzels** om tactiek te oefenen: mat in 1/2/3, vork, penning, spies, aftrekaanval, hangend stuk, promotie en materiaal winnen. Filter op thema en moeilijkheid, met hint, oplossing en een reeks zonder fouten
 - **Hint** in twee stappen: eerst welk stuk, daarna de zet
 - 4 niveaus voor de tegenstander, spelen met wit of zwart, evaluatiebalk, zet terugnemen
 - Samenvatting met je nauwkeurigheid aan het einde van de partij
@@ -38,6 +39,17 @@ en ga naar http://localhost:8765.
 | `js/engine.js` | Engine: evaluatie en alfa-bèta zoeken |
 | `js/coach.js` | Beoordeling van zetten en uitleg in het Nederlands |
 | `js/roadmap.js` | Tegenstanders van de roadmap, sterren en voortgang |
-| `js/app.js` | Bord, invoer en spelverloop |
+| `js/puzzles.js` | Puzzelset (gegenereerd) |
+| `js/app.js` | Bord, invoer, spelverloop en puzzels |
+| `tools/make-puzzles.js` | Genereert puzzels uit partijen tussen de computertegenstanders |
+| `tools/check-puzzles.js` | Controleert de puzzelset met diepere rekenkracht |
+
+## Puzzels opnieuw genereren
+
+```bash
+for i in 1 2 3 4; do node tools/make-puzzles.js 240 raw$i.json & done; wait
+node tools/make-puzzles.js --merge raw*.json
+node tools/check-puzzles.js
+```
 
 Een eigen stelling laden kan in de console: `schaakcoach.loadFen('<FEN>')`.

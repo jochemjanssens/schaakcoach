@@ -330,3 +330,60 @@ body {
   .rm-path::before { left: 22px; }
   .rm-foot { padding-left: 0; }
 }
+
+/* ------------------------------------------------------------ puzzels */
+.puzzles { max-width: 1100px; margin: 0 auto; padding: 24px 24px 48px; }
+.puzzles[hidden] { display: none; }
+.pz-toolbar { display: flex; gap: 12px; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; margin-bottom: 16px; }
+.pz-tools { display: flex; gap: 8px; align-items: center; }
+.pz-tools select { font: inherit; font-size: 14px; padding: 8px; border-radius: 8px; border: 1px solid var(--line); background: #fff; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  font: inherit; font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 99px;
+  border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer;
+}
+.chip .n { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.chip.active { background: var(--ink); border-color: var(--ink); color: #fff; }
+.chip.active .n { color: #cfc8bb; }
+
+.pz-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.pz-card {
+  font: inherit; text-align: left; cursor: pointer; padding: 8px; border-radius: 12px;
+  border: 1px solid var(--line); background: var(--card); display: flex; flex-direction: column; gap: 6px;
+  transition: transform .12s ease, box-shadow .12s ease;
+}
+.pz-card:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(60, 40, 20, .12); }
+.pz-card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pz-card.s-clean { border-color: #3aa76d; background: #f3faf5; }
+.pz-card.s-help { border-color: #e3b04b; background: #fffaf0; }
+.mini {
+  display: grid; grid-template-columns: repeat(8, 1fr); aspect-ratio: 1; border-radius: 6px; overflow: hidden;
+  container-type: inline-size;
+}
+.mini i { display: flex; align-items: center; justify-content: center; font-style: normal; line-height: 1;
+  font-family: "Apple Symbols", "Segoe UI Symbol", "DejaVu Sans", sans-serif; font-size: 10.5cqw; }
+.mini i.l { background: var(--light); }
+.mini i.d { background: var(--dark); }
+.mini i.w { color: #fff; text-shadow: 0 0 1px #000, 0 0 1px #000, 0 0 1px #000; }
+.mini i.b { color: #1f1b17; }
+.pz-meta { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 13px; }
+.pz-meta b { font-size: 14px; }
+.pz-sub { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.lvl-dots { letter-spacing: 1px; color: var(--accent); }
+.lvl-dots .off { color: #ddd3c1; }
+.pz-status { font-weight: 800; }
+.s-clean .pz-status { color: #1f9d55; }
+.s-help .pz-status { color: #c98a00; }
+.pz-empty { color: var(--muted); font-style: italic; }
+
+body.puzzle-mode .player-tag .caps, body.puzzle-mode .player-tag .adv,
+body.puzzle-mode #btnNew, body.puzzle-mode #btnUndo, body.puzzle-mode .settings, body.puzzle-mode .legend { display: none; }
+.pz-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.pz-tag { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: #eef3fb; color: #2d5ea8; }
+.pz-solution { font-size: 14px; margin-top: 6px; }
+
+@media (max-width: 600px) {
+  .pz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pz-tools { width: 100%; }
+  .pz-tools .btn { flex: 1; }
+}
