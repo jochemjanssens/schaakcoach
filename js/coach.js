@@ -21,7 +21,7 @@
     miss: { label: 'Gemiste kans', icon: '✗', color: '#d9792b' },
     inaccuracy: { label: 'Onnauwkeurig', icon: '?!', color: '#d6a000' },
     mistake: { label: 'Fout', icon: '?', color: '#e0702e' },
-    blunder: { label: 'Blunder', icon: '??', color: '#d23c3c' },
+    blunder: { label: 'Blunder', icon: '??', color: '#e5322d' },
   };
 
   const HEADLINES = {

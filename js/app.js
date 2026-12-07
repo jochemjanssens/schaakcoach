@@ -5,7 +5,6 @@
   const { sqName, colorOf, typeOf, opp, sameMove } = Chess.util;
   const FILL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
   const LINE = { k: '♔', q: '♕', r: '♖', b: '♗', n: '♘', p: '♙' };
-  const VS = '︎';
   const NAME = Coach.NAME;
   const $ = id => document.getElementById(id);
 
@@ -38,11 +37,13 @@
 
   // ------------------------------------------------------------ helpers
 
-  function pieceHTML(p) {
-    const t = typeOf(p);
-    if (colorOf(p) === 'w') return `<span class="pc w"><span class="fill">${FILL[t]}${VS}</span><span class="line">${LINE[t]}${VS}</span></span>`;
-    return `<span class="pc b"><span class="fill">${FILL[t]}${VS}</span></span>`;
+  // Stukken: eigen geometrische SVG-symbolen uit de sprite in index.html.
+  function pieceSVG(t, color, cls) {
+    return `<svg class="${cls} ${color}" viewBox="0 0 45 45" aria-hidden="true"><use href="#p-${t}"/></svg>`;
   }
+  function pieceHTML(p) { return pieceSVG(typeOf(p), colorOf(p), 'pc'); }
+  const GLYPH_TYPE = {};
+  for (const t in FILL) { GLYPH_TYPE[FILL[t]] = t; GLYPH_TYPE[LINE[t]] = t; }
 
   function displayToSq(row, col) {
     return state.flipped ? (7 - row) * 8 + (7 - col) : row * 8 + col;
@@ -75,13 +76,20 @@
     return o ? `${o.name} (niveau ${state.mode.idx + 1})` : `Computer (${levelName()})`;
   }
   function engineConfig() { const o = roadmapOpp(); return o ? o.cfg : state.level; }
+  const TIERS = [
+    { last: 2, name: 'Rang I', sub: 'Beginners' },
+    { last: 5, name: 'Rang II', sub: 'Gevorderden' },
+    { last: 8, name: 'Rang III', sub: 'Meesters' },
+  ];
   function avatarHTML(i) {
     const o = Roadmap.OPPONENTS[i];
-    return `<span class="rm-avatar">${o.glyph}${VS}<span class="lvl">${i + 1}</span></span>`;
+    const tier = TIERS.findIndex(T => i <= T.last);
+    return `<span class="rm-avatar t${tier}">${pieceSVG(GLYPH_TYPE[o.glyph] || 'p', 'b', 'av')}<span class="lvl">${i + 1}</span></span>`;
   }
 
   // ------------------------------------------------------------ render
 
+  let lastLanded = '';
   function render() {
     const g = state.game;
     const targets = new Set();
@@ -89,6 +97,9 @@
       for (const m of legalMoves()) if (m.from === state.selected) targets.add(m.to);
     }
     const checkSq = g.inCheck() ? g.kings[g.turn] : -1;
+    const lmKey = state.lastMove ? `${state.keys.length}:${state.lastMove.from}-${state.lastMove.to}` : '';
+    const landSq = lmKey && lmKey !== lastLanded ? state.lastMove.to : -1;
+    lastLanded = lmKey;
     let html = '';
     for (let row = 0; row < 8; row++) {
       for (let col = 0; col < 8; col++) {
@@ -101,6 +112,7 @@
         if (sq === checkSq) cls.push('check');
         const p = g.board[sq];
         let inner = p ? pieceHTML(p) : '';
+        if (sq === landSq && p) inner = inner.replace('class="pc ', 'class="pc land ');
         if (targets.has(sq)) inner += (p || (g.ep === sq && g.board[state.selected] && typeOf(g.board[state.selected]) === 'p')) ? '<span class="ring"></span>' : '<span class="dot"></span>';
         if (col === 0) inner += `<span class="coord rank">${8 - (sq >> 3)}</span>`;
         if (row === 7) inner += `<span class="coord file">${'abcdefgh'[sq & 7]}</span>`;
@@ -150,7 +162,7 @@
     const V = { p: 1, n: 3, b: 3, r: 5, q: 9 };
     for (const t of ['q', 'r', 'b', 'n', 'p']) {
       const missing = Math.max(0, start[t] - cnt[t]);
-      for (let i = 0; i < missing; i++) out.push(FILL[t] + VS);
+      for (let i = 0; i < missing; i++) out.push(pieceSVG(t, color, 'cap'));
       value += cnt[t] * V[t];
     }
     return { glyphs: out.join(''), value };
@@ -201,7 +213,7 @@
       const e = i >= 0 ? state.entries[i] : null;
       if (!e) return '<span></span>';
       const fb = e.fb;
-      const icon = fb ? `<span class="ic" style="background:${fb.color}" title="${fb.label}">${fb.icon}</span>` : '';
+      const icon = fb ? `<span class="ic" style="--c:${fb.color}" title="${fb.label}">${fb.icon}</span>` : '';
       const cls = ['mv', e.by === 'user' ? 'user' : '', i === state.shownEntry ? 'active' : ''].join(' ');
       return `<span><span class="${cls}" data-i="${i}">${Coach.dutchSan(e.san)}${icon}</span></span>`;
     }
@@ -236,7 +248,7 @@
     let html = `<div class="fb-badge" style="--c:${fb.color}"><span class="fb-icon">${fb.icon}</span>${fb.label}<span class="fb-move">${moveLabel(e)}</span></div>`;
     html += `<p class="fb-headline">${fb.headline}</p>`;
     if (fb.details.length) html += `<ul class="fb-details">${fb.details.map(d => `<li>${d}</li>`).join('')}</ul>`;
-    for (const t of fb.tips) html += `<div class="tip ${t.kind}">${t.kind === 'good' ? '👍' : '💡'} ${t.text}</div>`;
+    for (const t of fb.tips) html += `<div class="tip ${t.kind}">${t.text}</div>`;
     if (!fb.gameOver) html += `<div class="fb-eval">Stelling na je zet: <b>${fb.evalText}</b> — ${fb.evalWords}.</div>`;
     return html;
   }
@@ -259,7 +271,7 @@
       $('feedback').innerHTML = `
         <div class="vs-card">${avatarHTML(state.mode.idx)}<div><p class="fb-headline" style="margin:0">${o.name}</p><div class="note" style="margin:0">Roadmap · niveau ${state.mode.idx + 1} van ${Roadmap.OPPONENTS.length} · jij speelt ${kleur}</div></div></div>
         <p>${o.about}</p>
-        <div class="tip info">🎯 <b>Leerdoel:</b> ${o.goal}</div>
+        <div class="tip info"><b>Leerdoel:</b> ${o.goal}</div>
         <p class="note">Win om de volgende tegenstander vrij te spelen. Na elke zet krijg je zoals altijd uitleg van de coach.</p>`;
       setActions([]);
       return;
@@ -267,10 +279,10 @@
     $('feedback').innerHTML = `
       <p class="fb-headline">Welkom! Jij speelt met ${kleur}.</p>
       <p>Doe een zet door een stuk te slepen of door erop te klikken. Na elke zet vertel ik je hoe goed die was en <i>waarom</i>.</p>
-      <div class="tip info">💡 ${state.playerColor === 'w'
+      <div class="tip info">${state.playerColor === 'w'
         ? 'Een goed begin: zet een pion naar het centrum, zoals <b class="san">e4</b> of <b class="san">d4</b>.'
         : 'Bezet zelf ook het centrum, bijvoorbeeld met <b class="san">e5</b> of <b class="san">d5</b>, en ontwikkel je paarden en lopers.'}</div>
-      <div class="tip info">🧭 Vast? Klik op <b>Hint</b>. Een fout gemaakt? Je mag het opnieuw proberen.</div>`;
+      <div class="tip info">Vast? Klik op <b>Hint</b>. Een fout gemaakt? Je mag het opnieuw proberen.</div>`;
     setActions([]);
   }
 
@@ -321,7 +333,7 @@
     let title, text;
     if (res.type === 'mate') {
       const won = res.winner === state.playerColor;
-      title = won ? '🏆 Gewonnen met schaakmat!' : 'Schaakmat — de computer wint.';
+      title = won ? 'Gewonnen met schaakmat!' : 'Schaakmat — de computer wint.';
       text = won ? 'Geweldig gedaan!' : 'Niet getreurd: bekijk je zetten met een rood of oranje icoon in de zettenlijst en leer ervan.';
     } else {
       title = '½–½ Remise';
@@ -336,7 +348,7 @@
     const sum = Coach.summarize(fbs);
     const rows = ['best', 'excellent', 'good', 'forced', 'miss', 'inaccuracy', 'mistake', 'blunder']
       .filter(k => sum.counts[k])
-      .map(k => `<tr><td><span class="ic" style="background:${Coach.CLASSES[k].color};color:#fff;border-radius:999px;padding:0 6px;font-size:11px;font-weight:800">${Coach.CLASSES[k].icon}</span> ${Coach.CLASSES[k].label}</td><td>${sum.counts[k]}</td></tr>`).join('');
+      .map(k => `<tr><td><span class="ic" style="--c:${Coach.CLASSES[k].color}">${Coach.CLASSES[k].icon}</span> ${Coach.CLASSES[k].label}</td><td>${sum.counts[k]}</td></tr>`).join('');
     let rmHTML = '';
     const o = roadmapOpp();
     if (o) {
@@ -347,7 +359,7 @@
         state.roadmapResult = r;
         const next = Roadmap.OPPONENTS[state.mode.idx + 1];
         rmHTML = `<div class="tip good"><span class="stars">${starsHTML(stars)}</span><br>Je hebt <b>${o.name}</b> verslagen!${
-          next ? (r.unlockedNext ? ` Nieuwe tegenstander vrijgespeeld: <b>${next.name}</b>.` : '') : ' Je hebt de hele roadmap uitgespeeld. 🏆'}${
+          next ? (r.unlockedNext ? ` Nieuwe tegenstander vrijgespeeld: <b>${next.name}</b>.` : '') : ' Je hebt de hele roadmap uitgespeeld!'}${
           stars < 3 ? `<br><span class="note">${stars === 1 ? 'Meer sterren? Speel nauwkeuriger (70% voor ★★).' : 'Voor ★★★: 85% nauwkeurigheid zonder hints of terugnemen.'}</span>` : ''}</div>`;
       } else {
         rmHTML = `<div class="tip warn">Nog niet gelukt tegen <b>${o.name}</b>. Probeer het opnieuw — denk aan het leerdoel: ${o.goal}</div>`;
@@ -449,7 +461,7 @@
     state.shownEntry = -1;
     // evaluatie terug naar de stelling vóór de zet
     if (e.fb) state.evalWhite = state.playerColor === 'w' ? e.fb.bestScore : -e.fb.bestScore;
-    $('feedback').innerHTML = `<p class="fb-headline">Probeer het nog eens!</p><div class="tip info">💡 ${e.fb ? e.fb.retryHint : ''}</div>`;
+    $('feedback').innerHTML = `<p class="fb-headline">Probeer het nog eens!</p><div class="tip info">${e.fb ? e.fb.retryHint : ''}</div>`;
     setActions([]);
     setStatus('Jij bent aan zet.');
     render();
@@ -537,7 +549,7 @@
         state.hintUsed = true;
         state.aids++;
         const p = g.board[r.move.from];
-        $('feedback').innerHTML = `<p class="fb-headline">💡 Hint</p><p>Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(r.move.from)}</b>.</p><p class="note">Klik nog een keer op Hint om de zet te zien.</p>`;
+        $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(r.move.from)}</b>.</p><p class="note">Klik nog een keer op Hint om de zet te zien.</p>`;
         setStatus('Jij bent aan zet.');
         render();
       }, 40);
@@ -545,7 +557,7 @@
       state.hintStage = 2;
       state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
       const san = g.san(state.hintMove);
-      $('feedback').innerHTML = `<p class="fb-headline">💡 Hint</p><p>De beste zet is <b class="san">${Coach.dutchSan(san)}</b>. Probeer te begrijpen waarom!</p>`;
+      $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>De beste zet is <b class="san">${Coach.dutchSan(san)}</b>. Probeer te begrijpen waarom!</p>`;
       render();
     }
   }
@@ -668,7 +680,7 @@
   // legenda
   $('legend').innerHTML = ['best', 'excellent', 'good', 'forced', 'miss', 'inaccuracy', 'mistake', 'blunder'].map(k => {
     const c = Coach.CLASSES[k];
-    return `<li><span class="ic" style="background:${c.color};color:#fff;border-radius:999px;min-width:22px;text-align:center;font-size:11px;font-weight:800;padding:1px 4px">${c.icon}</span>${c.label}</li>`;
+    return `<li><span class="ic" style="--c:${c.color}">${c.icon}</span>${c.label}</li>`;
   }).join('');
 
   /** Start vanuit een eigen stelling (handig om te oefenen of te testen). */
@@ -796,9 +808,12 @@
       const cls = stars >= 1 ? 'beaten' : (i === cur && unlocked ? 'current' : (unlocked ? '' : 'locked'));
       const playing = state.mode.type === 'roadmap' && state.mode.idx === i && !state.result && state.entries.length;
       const btn = !unlocked
-        ? `<span class="rm-lock">🔒 Versla eerst ${ops[i - 1].name}</span>`
+        ? `<span class="rm-lock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="8" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Versla eerst ${ops[i - 1].name}</span>`
         : `<button class="btn ${cls === 'current' || playing ? 'primary' : ''}" data-play="${i}">${playing ? 'Verder spelen' : stars ? 'Nog eens' : 'Speel'}</button>`;
-      return `<li class="rm-node ${cls}">
+      const T = TIERS.findIndex(T => i <= T.last);
+      const head = (i === 0 || (T > 0 && TIERS[T - 1].last === i - 1))
+        ? `<li class="rm-tier t${T}"><span class="rm-tier-mark" aria-hidden="true"></span><span><b>${TIERS[T].name}</b> ${TIERS[T].sub}</span></li>` : '';
+      return `${head}<li class="rm-node ${cls}">
         ${avatarHTML(i)}
         <div class="rm-card">
           <h2>${o.name}</h2>
@@ -919,7 +934,7 @@
       const sq = flip ? (7 - r) * 8 + (7 - f) : r * 8 + f;
       const p = g.board[sq];
       const light = ((sq >> 3) + (sq & 7)) % 2 === 0;
-      h += `<i class="${light ? 'l' : 'd'}${p ? ' ' + colorOf(p) : ''}">${p ? FILL[typeOf(p)] + VS : ''}</i>`;
+      h += `<i class="${light ? 'l' : 'd'}">${p ? `<svg class="${colorOf(p)}" viewBox="0 0 45 45"><use href="#p-${typeOf(p)}"/></svg>` : ''}</i>`;
     }
     return { html: `<div class="mini" aria-hidden="true">${h}</div>`, turn: g.turn };
   }
@@ -1013,7 +1028,7 @@
 
   function puzzleActions() {
     return [
-      { text: '💡 Hint', onClick: () => { if (canInteract()) puzzleHint(); } },
+      { text: 'Hint', onClick: () => { if (canInteract()) puzzleHint(); } },
       { text: 'Toon oplossing', onClick: puzzleShowSolution },
       { text: 'Naar puzzels', onClick: () => showView('puzzles') },
     ];
@@ -1137,11 +1152,11 @@
       if (!state.hintMove) return;
       state.hintStage = 1;
       const p = g.board[state.hintMove.from];
-      puzzleIntro(`<div class="tip info">💡 Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(state.hintMove.from)}</b>. Nog een keer op Hint toont de zet.</div>`);
+      puzzleIntro(`<div class="tip info">Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(state.hintMove.from)}</b>. Nog een keer op Hint toont de zet.</div>`);
     } else {
       state.hintStage = 2;
       state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
-      puzzleIntro(`<div class="tip info">💡 De zet is <b class="san">${Coach.dutchSan(g.san(state.hintMove))}</b>.</div>`);
+      puzzleIntro(`<div class="tip info">De zet is <b class="san">${Coach.dutchSan(g.san(state.hintMove))}</b>.</div>`);
     }
     render();
   }
@@ -1197,7 +1212,7 @@
     const sol = state.entries.filter((e, i) => !(P.pz.pre && i === 0));
     const line = sol.map(e => `<b class="san">${Coach.dutchSan(e.san)}</b>`).join(' ');
     const t = THEMES[P.pz.theme];
-    const title = P.gaveUp ? 'Dit was de oplossing' : clean ? '🎉 Opgelost!' : '✓ Opgelost, met wat hulp';
+    const title = P.gaveUp ? 'Dit was de oplossing' : clean ? 'Opgelost!' : '✓ Opgelost, met wat hulp';
     const streak = clean ? `<p class="note">Reeks zonder fouten: <b>${prog.streak}</b>${prog.streak === prog.best && prog.streak > 1 ? ' — nieuw record!' : ''}</p>` : '';
     $('feedback').innerHTML = `
       <div class="pz-head"><span class="pz-tag">${t.label}</span><span class="pz-tag">${LEVELS_PZ[P.pz.level]}</span><span class="note" style="margin:0">Puzzel #${P.pz.id}</span></div>

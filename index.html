@@ -3,12 +3,62 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Schaakcoach — leer schaken met feedback op elke zet</title>
+  <title>Schaakcoach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="gw" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d3d9e4"/></linearGradient>
+      <linearGradient id="gb" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#4b505c"/><stop offset="1" stop-color="#131418"/></linearGradient>
+      <symbol id="p-p" viewBox="0 0 45 45">
+        <circle cx="22.5" cy="12.5" r="5.5"/>
+        <path d="M17 33 19.5 20h6L28 33Z"/>
+        <rect x="16.5" y="17.5" width="12" height="3.5" rx="1.5"/>
+        <rect x="12" y="32.5" width="21" height="5.5" rx="2"/>
+      </symbol>
+      <symbol id="p-r" viewBox="0 0 45 45">
+        <path d="M13 7h4v4h3V7h5v4h3V7h4v9l-2 2v14H15V18l-2-2Z"/>
+        <path d="M15 18h15" fill="none" stroke="currentColor"/>
+        <rect x="10" y="32" width="25" height="6" rx="2"/>
+      </symbol>
+      <symbol id="p-b" viewBox="0 0 45 45">
+        <circle cx="22.5" cy="6.5" r="2.6"/>
+        <path d="M22.5 9.2c6.5 4 8 10 5 15h-10c-3-5-1.5-11 5-15Z"/>
+        <path d="M25 13.5l-4.5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+        <rect x="16.5" y="24" width="12" height="3.2" rx="1.5"/>
+        <path d="M18 27.2h9l2 5.8H16Z"/>
+        <rect x="11" y="32.5" width="23" height="5.5" rx="2"/>
+      </symbol>
+      <symbol id="p-n" viewBox="0 0 45 45">
+        <path d="M15 33l2-9 3-4.5-7.5 2c-2 .4-3.3-1-3-3l.6-2 7-7 2.4-2 1.5-4 2.5 4c6.5 1 11 7.5 10 16.5l-2.5 9Z"/>
+        <path d="M24 9.5c5 2.5 7 7.5 6.5 14.5" fill="none" stroke="currentColor"/>
+        <circle cx="17.3" cy="12.8" r="1.2" fill="currentColor" stroke="none"/>
+        <rect x="11" y="32.5" width="24" height="5.5" rx="2"/>
+      </symbol>
+      <symbol id="p-q" viewBox="0 0 45 45">
+        <path d="M10 13l4.5 12L16 10l4 14 2.5-15.5L25 24l4-14 1.5 15L35 13l-3.5 18h-18Z"/>
+        <circle cx="10" cy="12" r="2.2"/><circle cx="16" cy="9" r="2.2"/><circle cx="22.5" cy="7" r="2.2"/><circle cx="29" cy="9" r="2.2"/><circle cx="35" cy="12" r="2.2"/>
+        <path d="M14 27.5h17" fill="none" stroke="currentColor"/>
+        <rect x="10" y="31" width="25" height="7" rx="2"/>
+      </symbol>
+      <symbol id="p-k" viewBox="0 0 45 45">
+        <rect x="21" y="2.5" width="3" height="10" rx=".6"/>
+        <rect x="18" y="5" width="9" height="3" rx=".6"/>
+        <path d="M22.5 13c7.5 0 12 3 11.5 7s-3.5 7-3.5 11h-16c0-4-3-7-3.5-11s4-7 11.5-7Z"/>
+        <path d="M14.5 27.5h16" fill="none" stroke="currentColor"/>
+        <rect x="10" y="31" width="25" height="7" rx="2"/>
+      </symbol>
+    </defs>
+  </svg>
   <header class="topbar">
-    <div class="brand"><span class="logo" aria-hidden="true">♞</span> Schaakcoach</div>
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 66 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#e5322d"/><rect x="24" y="1" width="20" height="20" fill="#ffc400"/><path d="M48 21 57 1l9 20Z" fill="#2b50e0"/></svg>
+      Schaakcoach
+    </div>
     <div class="tagline">Speel tegen de computer en krijg na elke zet uitleg</div>
     <nav class="tabs" aria-label="Weergave">
       <button class="tab active" data-view="play">Spelen</button>
@@ -57,7 +107,7 @@
           <option value="2">Gemiddeld</option>
           <option value="3">Moeilijk</option>
         </select>
-        <button class="btn primary" id="btnNextPuzzle">Volgende puzzel ▶</button>
+        <button class="btn primary" id="btnNextPuzzle">Volgende puzzel</button>
       </div>
     </div>
     <div class="pz-grid" id="pzGrid"></div>
@@ -81,16 +131,16 @@
 
       <div class="controls">
         <button id="btnNew" class="btn primary">Nieuwe partij</button>
-        <button id="btnHint" class="btn">💡 Hint</button>
-        <button id="btnUndo" class="btn">↩ Zet terug</button>
-        <button id="btnFlip" class="btn" title="Draai het bord">⇅ Draai bord</button>
+        <button id="btnHint" class="btn">Hint</button>
+        <button id="btnUndo" class="btn">Zet terug</button>
+        <button id="btnFlip" class="btn" title="Draai het bord">Draai bord</button>
       </div>
     </section>
 
     <aside class="side">
       <div class="card coach">
         <div class="coach-head">
-          <span class="coach-avatar" aria-hidden="true">🎓</span>
+          <span class="coach-avatar" aria-hidden="true"><svg viewBox="0 0 45 45"><use href="#p-n"/></svg></span>
           <div>
             <div class="coach-title">Coach</div>
             <div class="coach-status" id="coachStatus"></div>
