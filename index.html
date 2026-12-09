@@ -74,12 +74,20 @@
       <div>
         <h1>Roadmap</h1>
         <p>Versla elke tegenstander om de volgende vrij te spelen. Ze worden steeds sterker, en bij elke tegenstander hoort een leerdoel.</p>
-        <p class="rm-rules">★ winst &nbsp;·&nbsp; ★★ winst met minstens 70% nauwkeurigheid &nbsp;·&nbsp; ★★★ minstens 85% zonder hints of teruggenomen zetten</p>
+        <p class="rm-rules">★ winst &nbsp;·&nbsp; ★★ winst met minstens 70% nauwkeurigheid &nbsp;·&nbsp; ★★★ winst in een wedstrijdpartij met minstens 85% nauwkeurigheid</p>
       </div>
       <div class="rm-progress">
         <span id="rmCount"></span>
         <div class="rm-bar"><div id="rmBarFill"></div></div>
       </div>
+    </div>
+    <div class="rm-mode">
+      <span class="rm-mode-label">Speelwijze</span>
+      <div class="seg" id="rmModeSeg" role="group" aria-label="Speelwijze">
+        <button data-m="live">Met coach</button>
+        <button data-m="after">Wedstrijd</button>
+      </div>
+      <span class="note">Met coach: uitleg na elke zet, tot ★★. Wedstrijd: feedback pas na de partij, ★★★ mogelijk.</span>
     </div>
     <ol class="rm-path" id="rmPath"></ol>
     <div class="rm-foot">
@@ -174,11 +182,18 @@
             <option value="4">4 — Sterk</option>
           </select>
         </label>
+        <label class="row">Feedback
+          <select id="optFeedback">
+            <option value="live">Na elke zet</option>
+            <option value="after">Na de partij (wedstrijd)</option>
+          </select>
+        </label>
         <label class="check"><input type="checkbox" id="optLegal" checked> Toon mogelijke zetten</label>
         <label class="check"><input type="checkbox" id="optPause" checked> Stop bij fouten zodat ik opnieuw kan proberen</label>
         <label class="check"><input type="checkbox" id="optEval" checked> Toon evaluatiebalk</label>
         <label class="check"><input type="checkbox" id="optArrows" checked> Toon pijlen (beste zet / dreiging)</label>
         <p class="note" id="levelNote">Kleur wordt toegepast bij een nieuwe partij.</p>
+        <p class="note">Wedstrijd: geen uitleg, hints of terugnemen tijdens de partij, wel een volledige nabespreking erna. Geldt vanaf een nieuwe partij.</p>
       </div>
 
       <div class="card legend">

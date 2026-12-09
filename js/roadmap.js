@@ -75,9 +75,9 @@
     try { localStorage.setItem(KEY, JSON.stringify(p)); } catch (err) { /* negeren */ }
   }
 
-  /** Sterren voor een gewonnen partij. */
-  function starsFor(accuracy, aidsUsed) {
-    if (accuracy >= 85 && !aidsUsed) return 3;
+  /** Sterren voor een gewonnen partij. ★★★ alleen in een wedstrijdpartij (feedback na de partij). */
+  function starsFor(accuracy, aidsUsed, blind) {
+    if (accuracy >= 85 && !aidsUsed && blind) return 3;
     if (accuracy >= 70) return 2;
     return 1;
   }

@@ -32,7 +32,10 @@
     gen: 0,
     mode: { type: 'free' }, // of { type: 'roadmap', idx }
     aids: 0,                // gebruikte hints en teruggenomen zetten
-    opts: { legal: true, pause: true, eval: true, arrows: true },
+    blind: false,           // wedstrijdpartij: feedback pas na de partij
+    view: null,             // nabespreking: { game, lastMove, arrows } in plaats van de echte stelling
+    endHTML: '',            // eindverslag, om na de nabespreking terug te zetten
+    opts: { legal: true, pause: true, eval: true, arrows: true, blind: false },
   };
 
   // ------------------------------------------------------------ helpers
@@ -68,6 +71,8 @@
       state.game.turn === state.playerColor;
   }
 
+  function curGame() { return state.view ? state.view.game : state.game; }
+  function hiddenCoach() { return state.blind && !state.result; }
   function levelName() { return Engine.LEVELS[state.level].name; }
   function roadmapOpp() { return state.mode.type === 'roadmap' ? Roadmap.OPPONENTS[state.mode.idx] : null; }
   function opponentLabel() {
@@ -91,13 +96,17 @@
 
   let lastLanded = '';
   function render() {
-    const g = state.game;
+    const g = curGame();
+    const V = state.view;
+    const lastMove = V ? V.lastMove : state.lastMove;
+    document.body.classList.toggle('blind-mode', hiddenCoach());
+    document.body.classList.toggle('review-mode', !!V);
     const targets = new Set();
     if (state.selected != null && state.opts.legal) {
       for (const m of legalMoves()) if (m.from === state.selected) targets.add(m.to);
     }
     const checkSq = g.inCheck() ? g.kings[g.turn] : -1;
-    const lmKey = state.lastMove ? `${state.keys.length}:${state.lastMove.from}-${state.lastMove.to}` : '';
+    const lmKey = state.lastMove && !V ? `${state.keys.length}:${state.lastMove.from}-${state.lastMove.to}` : '';
     const landSq = lmKey && lmKey !== lastLanded ? state.lastMove.to : -1;
     lastLanded = lmKey;
     let html = '';
@@ -106,7 +115,7 @@
         const sq = displayToSq(row, col);
         const light = ((sq >> 3) + (sq & 7)) % 2 === 0;
         const cls = ['sq', light ? 'light' : 'dark'];
-        if (state.lastMove && (state.lastMove.from === sq || state.lastMove.to === sq)) cls.push('last');
+        if (lastMove && (lastMove.from === sq || lastMove.to === sq)) cls.push('last');
         if (state.selected === sq) cls.push('sel');
         if (state.hintStage === 1 && state.hintMove && state.hintMove.from === sq) cls.push('hint');
         if (sq === checkSq) cls.push('check');
@@ -134,7 +143,7 @@
   }
 
   function renderArrows() {
-    const list = state.opts.arrows ? state.arrows : state.arrows.filter(a => a.always);
+    const list = state.view ? state.view.arrows : state.opts.arrows ? state.arrows : state.arrows.filter(a => a.always);
     let svg = '';
     for (const a of list) {
       const A = sqToDisplay(a.from), B = sqToDisplay(a.to);
@@ -156,7 +165,7 @@
     // stukken van `color` die geslagen zijn
     const start = { p: 8, n: 2, b: 2, r: 2, q: 1 };
     const cnt = { p: 0, n: 0, b: 0, r: 0, q: 0 };
-    for (const p of state.game.board) if (p && colorOf(p) === color && typeOf(p) !== 'k') cnt[typeOf(p)]++;
+    for (const p of curGame().board) if (p && colorOf(p) === color && typeOf(p) !== 'k') cnt[typeOf(p)]++;
     const out = [];
     let value = 0;
     const V = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -187,7 +196,7 @@
 
   function renderEval() {
     const bar = $('evalbar');
-    bar.classList.toggle('hidden', !state.opts.eval || state.mode.type === 'puzzle');
+    bar.classList.toggle('hidden', !state.opts.eval || state.mode.type === 'puzzle' || hiddenCoach());
     bar.classList.toggle('flipped', state.flipped);
     const s = state.evalWhite;
     const pct = Coach.winProb(s) * 100;
@@ -207,14 +216,16 @@
       html += `<div class="mrow"><span class="num">${start.fullmove + j / 2}.</span>${cell(j - off)}${cell(j + 1 - off)}</div>`;
     }
     el.innerHTML = html;
-    el.scrollTop = el.scrollHeight;
+    const act = state.view && el.querySelector('.mv.active');
+    if (act) el.scrollTop = act.offsetTop - el.offsetTop - el.clientHeight / 2;
+    else el.scrollTop = el.scrollHeight;
 
     function cell(i) {
       const e = i >= 0 ? state.entries[i] : null;
       if (!e) return '<span></span>';
-      const fb = e.fb;
+      const fb = hiddenCoach() ? null : e.fb;
       const icon = fb ? `<span class="ic" style="--c:${fb.color}" title="${fb.label}">${fb.icon}</span>` : '';
-      const cls = ['mv', e.by === 'user' ? 'user' : '', i === state.shownEntry ? 'active' : ''].join(' ');
+      const cls = ['mv', e.by === 'user' && fb ? 'user' : '', i === state.shownEntry ? 'active' : ''].join(' ');
       return `<span><span class="${cls}" data-i="${i}">${Coach.dutchSan(e.san)}${icon}</span></span>`;
     }
   }
@@ -238,6 +249,7 @@
       const btn = document.createElement('button');
       btn.className = 'btn ' + (b.cls || '');
       btn.textContent = b.text;
+      btn.disabled = !!b.disabled;
       btn.addEventListener('click', b.onClick);
       el.appendChild(btn);
     }
@@ -272,7 +284,17 @@
         <div class="vs-card">${avatarHTML(state.mode.idx)}<div><p class="fb-headline" style="margin:0">${o.name}</p><div class="note" style="margin:0">Roadmap · niveau ${state.mode.idx + 1} van ${Roadmap.OPPONENTS.length} · jij speelt ${kleur}</div></div></div>
         <p>${o.about}</p>
         <div class="tip info"><b>Leerdoel:</b> ${o.goal}</div>
-        <p class="note">Win om de volgende tegenstander vrij te spelen. Na elke zet krijg je zoals altijd uitleg van de coach.</p>`;
+        ${state.blind
+          ? '<div class="tip warn"><b>Wedstrijdpartij.</b> Geen uitleg, hints of terugnemen tijdens de partij. Na afloop bespreekt de coach al je zetten. Alleen zo haal je ★★★.</div>'
+          : '<p class="note">Win om de volgende tegenstander vrij te spelen. Na elke zet krijg je uitleg van de coach. ★★★ haal je alleen in een wedstrijdpartij.</p>'}`;
+      setActions(state.blind || state.entries.length ? [] : [{ text: 'Speel als wedstrijd', onClick: () => { setFeedbackMode(true); startRoadmap(state.mode.idx); } }]);
+      return;
+    }
+    if (state.blind) {
+      $('feedback').innerHTML = `
+        <p class="fb-headline">Wedstrijdpartij. Jij speelt met ${kleur}.</p>
+        <p>De coach kijkt stil mee. Je krijgt geen uitleg, hints of pijlen tijdens de partij en je kunt geen zetten terugnemen.</p>
+        <div class="tip info">Na afloop krijg je de volledige nabespreking: elke zet beoordeeld, met de belangrijkste momenten op het bord.</div>`;
       setActions([]);
       return;
     }
@@ -293,6 +315,9 @@
     leavePuzzle();
     if (mode && mode.type) state.mode = mode;
     state.aids = 0;
+    state.blind = !!state.opts.blind;
+    state.view = null;
+    state.endHTML = '';
     const c = $('optColor').value;
     state.playerColor = c === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : c;
     state.flipped = state.playerColor === 'b';
@@ -354,13 +379,13 @@
     if (o) {
       const won = res.type === 'mate' && res.winner === state.playerColor;
       if (won) {
-        const stars = Roadmap.starsFor(sum.accuracy, state.aids > 0);
+        const stars = Roadmap.starsFor(sum.accuracy, state.aids > 0, state.blind);
         const r = Roadmap.recordWin(state.mode.idx, stars);
         state.roadmapResult = r;
         const next = Roadmap.OPPONENTS[state.mode.idx + 1];
         rmHTML = `<div class="tip good"><span class="stars">${starsHTML(stars)}</span><br>Je hebt <b>${o.name}</b> verslagen!${
           next ? (r.unlockedNext ? ` Nieuwe tegenstander vrijgespeeld: <b>${next.name}</b>.` : '') : ' Je hebt de hele roadmap uitgespeeld!'}${
-          stars < 3 ? `<br><span class="note">${stars === 1 ? 'Meer sterren? Speel nauwkeuriger (70% voor ★★).' : 'Voor ★★★: 85% nauwkeurigheid zonder hints of terugnemen.'}</span>` : ''}</div>`;
+          stars < 3 ? `<br><span class="note">${stars === 1 ? 'Meer sterren? Speel nauwkeuriger (70% voor ★★).' : 'Voor ★★★: win een wedstrijdpartij (feedback na de partij) met minstens 85% nauwkeurigheid.'}</span>` : ''}</div>`;
       } else {
         rmHTML = `<div class="tip warn">Nog niet gelukt tegen <b>${o.name}</b>. Probeer het opnieuw — denk aan het leerdoel: ${o.goal}</div>`;
       }
@@ -368,9 +393,11 @@
     const html = `<div class="opp-move">
         <p class="fb-headline">${title}</p><p>${text}</p>${rmHTML}
         ${sum.moves ? `<div class="summary"><div>Jouw nauwkeurigheid</div><div class="acc">${sum.accuracy.toFixed(0)}%</div><table>${rows}</table></div>` : ''}
-        <p class="note">Klik op een van jouw zetten in de lijst om de uitleg terug te lezen.</p>
+        ${keyMomentsHTML()}
+        <p class="note">Klik op een van jouw zetten in de lijst om die zet op het bord na te bespreken.</p>
       </div>`;
     $('feedback').insertAdjacentHTML('beforeend', html);
+    state.endHTML = $('feedback').innerHTML;
     setStatus('Partij afgelopen.');
     setEndActions();
     render();
@@ -416,12 +443,23 @@
     const m = entry.move;
     state.busy = true;
     render();
-    setStatus('Coach bekijkt je zet…', true);
+    setStatus(state.blind ? 'De computer denkt na…' : 'Coach bekijkt je zet…', true);
     const gen = state.gen;
     setTimeout(() => {
       if (gen !== state.gen) return;
       const fb = Coach.analyze(before, m, { prevUserMove, hintUsed: entry.hint });
       entry.fb = fb;
+      if (state.blind) {
+        // Wedstrijd: beoordeling bewaren voor de nabespreking, niets laten zien.
+        state.evalWhite = fb.whiteScore;
+        state.busy = false;
+        $('feedback').innerHTML = `<p class="fb-headline">Wedstrijdpartij</p><p>Jij speelde <b class="san">${Coach.dutchSan(entry.san)}</b>. De coach bespreekt je zetten na afloop.</p>`;
+        const res = gameResult();
+        if (res) { finishGame(res); return; }
+        render();
+        engineTurn();
+        return;
+      }
       state.evalWhite = fb.whiteScore;
       if (!['best', 'forced'].includes(fb.cls) && fb.bestMove && !sameMove(fb.bestMove, m) && fb.cls !== 'excellent') {
         state.arrows.push({ from: fb.bestMove.from, to: fb.bestMove.to, color: '#2f9e57' });
@@ -520,6 +558,7 @@
     const prev = state.entries[state.entries.length - 1];
     state.lastMove = prev ? prev.move : null;
     state.result = null;
+    state.view = null;
     state.arrows = [];
     state.selected = null;
     state.hintStage = 0;
@@ -640,8 +679,69 @@
   $('moveList').addEventListener('click', e => {
     const el = e.target.closest('.mv.user');
     if (!el) return;
-    const entry = state.entries[Number(el.dataset.i)];
-    if (entry && entry.fb) { showFeedback(entry); renderMoveList(); }
+    const i = Number(el.dataset.i);
+    const entry = state.entries[i];
+    if (!entry || !entry.fb) return;
+    if (state.result) { reviewEntry(i); return; }
+    showFeedback(entry); renderMoveList();
+  });
+
+  // ------------------------------------------------------------ nabespreking
+
+  const MOMENT_CLASSES = ['blunder', 'mistake', 'miss', 'inaccuracy'];
+
+  function keyMomentsHTML() {
+    const list = state.entries.map((e, i) => ({ e, i }))
+      .filter(x => x.e.by === 'user' && x.e.fb && MOMENT_CLASSES.includes(x.e.fb.cls));
+    if (!state.entries.some(e => e.by === 'user' && e.fb)) return '';
+    const items = list.length
+      ? list.map(({ e, i }) => `<button class="moment" data-review="${i}" style="--c:${e.fb.color}"><span class="ic">${e.fb.icon}</span>${moveLabel(e)}<span class="moment-label">${e.fb.label}</span></button>`).join('')
+      : '<p>Geen fouten of onnauwkeurigheden. Knap gespeeld!</p>';
+    const first = state.entries.findIndex(e => e.by === 'user' && e.fb);
+    return `<div class="review-box"><h4>Nabespreking</h4>${list.length ? '<p class="note" style="margin:0 0 6px">De belangrijkste momenten:</p>' : ''}<div class="moments">${items}</div>
+      <button class="btn" data-review="${first}">Bekijk alle zetten vanaf het begin</button></div>`;
+  }
+
+  function userIndices() {
+    return state.entries.map((e, i) => (e.by === 'user' && e.fb ? i : -1)).filter(i => i >= 0);
+  }
+
+  /** Toon zet i van de speler op het bord: de stelling ervoor, de gespeelde zet en de beste zet. */
+  function reviewEntry(i) {
+    const e = state.entries[i];
+    if (!e || !e.fb) return;
+    const g = new Chess(state.startFen || Chess.START_FEN);
+    for (let j = 0; j < i; j++) g.make(g.moves().find(x => sameMove(x, state.entries[j].move)));
+    const arrows = [{ from: e.move.from, to: e.move.to, color: e.fb.color }];
+    if (e.fb.bestMove && !sameMove(e.fb.bestMove, e.move) && !['best', 'forced'].includes(e.fb.cls)) {
+      arrows.push({ from: e.fb.bestMove.from, to: e.fb.bestMove.to, color: '#2f9e57' });
+    }
+    state.view = { game: g, lastMove: i > 0 ? state.entries[i - 1].move : null, arrows };
+    state.shownEntry = i;
+    const ids = userIndices();
+    const k = ids.indexOf(i);
+    $('feedback').innerHTML = `<p class="note" style="margin:0 0 8px">Nabespreking · jouw zet ${k + 1} van ${ids.length}. Gekleurde pijl: jouw zet${arrows.length > 1 ? ', groene pijl: de beste zet' : ''}.</p>` + feedbackHTML(e);
+    setStatus('Nabespreking');
+    setActions([
+      { text: 'Vorige', onClick: () => reviewEntry(ids[k - 1]), disabled: k <= 0 },
+      { text: 'Volgende', cls: 'primary', onClick: () => reviewEntry(ids[k + 1]), disabled: k >= ids.length - 1 },
+      { text: 'Terug naar eindstand', onClick: endReview },
+    ]);
+    render();
+  }
+
+  function endReview() {
+    state.view = null;
+    state.shownEntry = -1;
+    $('feedback').innerHTML = state.endHTML;
+    setStatus('Partij afgelopen.');
+    setEndActions();
+    render();
+  }
+
+  $('feedback').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-review]');
+    if (b && state.result) reviewEntry(Number(b.dataset.review));
   });
 
   $('btnNew').addEventListener('click', () => newGame());
@@ -657,12 +757,13 @@
       const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       if (s.color) $('optColor').value = s.color;
       if (s.level) $('optLevel').value = s.level;
-      for (const k of ['legal', 'pause', 'eval', 'arrows']) if (typeof s[k] === 'boolean') state.opts[k] = s[k];
+      for (const k of ['legal', 'pause', 'eval', 'arrows', 'blind']) if (typeof s[k] === 'boolean') state.opts[k] = s[k];
     } catch (err) { /* negeren */ }
     $('optLegal').checked = state.opts.legal;
     $('optPause').checked = state.opts.pause;
     $('optEval').checked = state.opts.eval;
     $('optArrows').checked = state.opts.arrows;
+    syncFeedbackMode();
     state.level = Number($('optLevel').value);
   }
   function saveSettings() {
@@ -670,6 +771,18 @@
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(Object.assign({ color: $('optColor').value, level: $('optLevel').value }, state.opts)));
     } catch (err) { /* negeren */ }
   }
+
+  function syncFeedbackMode() {
+    $('optFeedback').value = state.opts.blind ? 'after' : 'live';
+    document.querySelectorAll('#rmModeSeg button').forEach(b => b.classList.toggle('active', (b.dataset.m === 'after') === state.opts.blind));
+  }
+  function setFeedbackMode(blind) {
+    state.opts.blind = blind;
+    saveSettings();
+    syncFeedbackMode();
+  }
+  $('optFeedback').addEventListener('change', () => setFeedbackMode($('optFeedback').value === 'after'));
+  document.querySelectorAll('#rmModeSeg button').forEach(b => b.addEventListener('click', () => setFeedbackMode(b.dataset.m === 'after')));
 
   $('optColor').addEventListener('change', saveSettings);
   $('optLevel').addEventListener('change', () => { state.level = Number($('optLevel').value); saveSettings(); render(); });
@@ -711,9 +824,10 @@
         evalWhite: state.evalWhite,
         mode: state.mode,
         aids: state.aids,
+        blind: state.blind,
         awaiting: state.awaiting,
         arrows: state.arrows.filter(a => !a.always),
-        feedback: $('feedback').innerHTML,
+        feedback: state.view ? state.endHTML : $('feedback').innerHTML,
         entries: state.entries.map(e => ({
           by: e.by, san: e.san, hint: !!e.hint, fb: e.fb,
           move: { from: e.move.from, to: e.move.to, promotion: e.move.promotion || '' },
@@ -749,6 +863,7 @@
       playerColor: data.playerColor === 'b' ? 'b' : 'w',
       mode: (data.mode && data.mode.type === 'roadmap' && Roadmap.OPPONENTS[data.mode.idx]) ? { type: 'roadmap', idx: data.mode.idx } : { type: 'free' },
       aids: Number(data.aids) || 0,
+      blind: !!data.blind, view: null, endHTML: '',
       flipped: !!data.flipped,
       evalWhite: Number(data.evalWhite) || 0,
       arrows: Array.isArray(data.arrows) ? data.arrows : [],
@@ -768,6 +883,7 @@
       analyzeUserMove(last, before, prevUser && prevUser.move);
     } else if (res) {
       state.result = res;
+      state.endHTML = $('feedback').innerHTML;
       setStatus('Partij afgelopen.');
       setEndActions();
       render();
@@ -984,6 +1100,8 @@
     if (!pz) return;
     state.gen++;
     state.mode = { type: 'puzzle', id };
+    state.blind = false;
+    state.view = null;
     const g = new Chess(pz.fen);
     Object.assign(state, {
       game: g, startFen: pz.fen, entries: [], keys: [g.key()], lastMove: null, selected: null,
