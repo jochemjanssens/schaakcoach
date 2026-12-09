@@ -1,0 +1,23 @@
+{
+  "name": "Schaakcoach",
+  "short_name": "Schaakcoach",
+  "description": "Leer schaken met uitleg bij elke zet, een roadmap van tegenstanders en tactiekpuzzels.",
+  "lang": "nl",
+  "start_url": "app.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#efeee9",
+  "theme_color": "#111114",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Roadmap", "url": "app.html#roadmap" },
+    { "name": "Puzzels", "url": "app.html#puzzels" },
+    { "name": "Statistiek", "url": "app.html#statistiek" }
+  ]
+}

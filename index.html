@@ -3,15 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Schaakcoach</title>
+  <title>Schaakcoach · Leer schaken met uitleg bij elke zet</title>
+  <meta name="description" content="Leer schaken in je browser. Een coach legt na elke zet uit wat goed ging en wat beter kon. Met een roadmap van 9 tegenstanders, 87 tactiekpuzzels en statistiek. Gratis, zonder account.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Schaakcoach">
   <meta name="theme-color" content="#111114">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/landing.css">
 </head>
-<body>
+<body class="landing">
   <svg class="sprite" aria-hidden="true" focusable="false">
     <defs>
       <linearGradient id="gw" x1="0" y1="0" x2="1" y2="0.35"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d3d9e4"/></linearGradient>
@@ -56,159 +62,95 @@
       </symbol>
     </defs>
   </svg>
+
   <header class="topbar">
-    <div class="brand">
+    <a class="brand" href="./">
       <svg class="logo" viewBox="0 0 66 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="#e5322d"/><rect x="24" y="1" width="20" height="20" fill="#ffc400"/><path d="M48 21 57 1l9 20Z" fill="#2b50e0"/></svg>
       Schaakcoach
-    </div>
-    <div class="tagline">Speel tegen de computer en krijg na elke zet uitleg</div>
-    <nav class="tabs" aria-label="Weergave">
-      <button class="tab active" data-view="play">Spelen</button>
-      <button class="tab" data-view="roadmap">Roadmap</button>
-      <button class="tab" data-view="puzzles">Puzzels</button>
+    </a>
+    <nav class="ld-nav" aria-label="Snel naar">
+      <a href="app.html#roadmap">Roadmap</a>
+      <a href="app.html#puzzels">Puzzels</a>
+      <a class="ld-nav-cta" href="app.html">Open de app</a>
     </nav>
   </header>
 
-  <section class="roadmap" id="roadmapView" hidden>
-    <div class="rm-head">
-      <div>
-        <h1>Roadmap</h1>
-        <p>Versla elke tegenstander om de volgende vrij te spelen. Ze worden steeds sterker, en bij elke tegenstander hoort een leerdoel.</p>
-        <p class="rm-rules">★ winst &nbsp;·&nbsp; ★★ winst met minstens 70% nauwkeurigheid &nbsp;·&nbsp; ★★★ winst in een wedstrijdpartij met minstens 85% nauwkeurigheid</p>
-      </div>
-      <div class="rm-progress">
-        <span id="rmCount"></span>
-        <div class="rm-bar"><div id="rmBarFill"></div></div>
-      </div>
-    </div>
-    <div class="rm-mode">
-      <span class="rm-mode-label">Speelwijze</span>
-      <div class="seg" id="rmModeSeg" role="group" aria-label="Speelwijze">
-        <button data-m="live">Met coach</button>
-        <button data-m="after">Wedstrijd</button>
-      </div>
-      <span class="note">Met coach: uitleg na elke zet, tot ★★. Wedstrijd: feedback pas na de partij, ★★★ mogelijk.</span>
-    </div>
-    <ol class="rm-path" id="rmPath"></ol>
-    <div class="rm-foot">
-      <button class="btn" id="btnFree">Vrij spelen op eigen niveau</button>
-      <button class="btn" id="btnResetProgress">Voortgang wissen</button>
-    </div>
-  </section>
-
-  <section class="puzzles" id="puzzlesView" hidden>
-    <div class="rm-head">
-      <div>
-        <h1>Puzzels</h1>
-        <p>Train je tactiek. In elke puzzel is er één zet die wint: mat zetten of materiaal winnen. De puzzels komen uit echte partijen en zijn door de engine gecontroleerd.</p>
-      </div>
-      <div class="rm-progress">
-        <span id="pzCount"></span>
-        <div class="rm-bar"><div id="pzBarFill"></div></div>
-        <div class="note" id="pzStreak"></div>
-      </div>
-    </div>
-    <div class="pz-toolbar">
-      <div class="chips" id="pzFilters" role="group" aria-label="Thema"></div>
-      <div class="pz-tools">
-        <select id="pzLevel" aria-label="Moeilijkheid">
-          <option value="0">Alle niveaus</option>
-          <option value="1">Makkelijk</option>
-          <option value="2">Gemiddeld</option>
-          <option value="3">Moeilijk</option>
-        </select>
-        <button class="btn primary" id="btnNextPuzzle">Volgende puzzel</button>
-      </div>
-    </div>
-    <div class="pz-grid" id="pzGrid"></div>
-  </section>
-
-  <main class="layout" id="playView">
-    <section class="board-area" aria-label="Schaakbord">
-      <div class="player-tag" id="tagTop"></div>
-      <div class="board-wrap">
-        <div class="evalbar" id="evalbar" title="Evaluatie (wit gezien)">
-          <div class="evalfill" id="evalfill"></div>
-          <span class="evaltext" id="evaltext">0.0</span>
+  <main>
+    <section class="ld-hero">
+      <div class="ld-hero-text">
+        <p class="ld-kicker">Gratis · in je browser · zonder account</p>
+        <h1>Leer schaken<br>door te <span class="ld-mark">spelen</span>.</h1>
+        <p class="ld-lead">Speel tegen de computer. Na elke zet vertelt de coach wat goed ging, wat beter kon en <i>waarom</i>. Een fout gemaakt? Probeer het gewoon opnieuw.</p>
+        <div class="ld-ctas">
+          <a class="btn primary ld-big" id="ldPrimary" href="app.html">Begin met spelen</a>
+          <a class="btn ld-big" href="app.html#puzzels">Probeer een puzzel</a>
         </div>
-        <div class="board-container">
-          <div class="board" id="board"></div>
-          <svg class="arrows" id="arrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
-          <div class="promo" id="promo" hidden></div>
-        </div>
+        <p class="ld-welcome" id="ldWelcome" hidden></p>
       </div>
-      <div class="player-tag" id="tagBottom"></div>
 
-      <div class="controls">
-        <button id="btnNew" class="btn primary">Nieuwe partij</button>
-        <button id="btnHint" class="btn">Hint</button>
-        <button id="btnUndo" class="btn">Zet terug</button>
-        <button id="btnFlip" class="btn" title="Draai het bord">Draai bord</button>
-      </div>
+      <figure class="ld-demo" aria-label="Voorbeeld: de coach legt een fout uit">
+        <div class="ld-board-wrap">
+          <div class="ld-board" id="ldBoard"></div>
+          <svg class="ld-arrows" id="ldArrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        </div>
+        <figcaption class="ld-coach">
+          <div class="fb-badge" style="--c:#e5322d"><span class="fb-icon">??</span>Blunder <span class="fb-move">3. Pxe5</span></div>
+          <p class="ld-coach-text">Je slaat een pion, maar die is gedekt door het paard op c6. Na <b class="san">Pxe5</b> ben je een stuk kwijt. Beter was <b class="san">Lb5</b>.</p>
+          <p class="ld-legend"><span class="sw red"></span>jouw zet <span class="sw green"></span>betere zet</p>
+        </figcaption>
+      </figure>
     </section>
 
-    <aside class="side">
-      <div class="card coach">
-        <div class="coach-head">
-          <span class="coach-avatar" aria-hidden="true"><svg viewBox="0 0 45 45"><use href="#p-n"/></svg></span>
-          <div>
-            <div class="coach-title">Coach</div>
-            <div class="coach-status" id="coachStatus"></div>
-          </div>
-        </div>
-        <div class="feedback" id="feedback" aria-live="polite"></div>
-        <div class="coach-actions" id="coachActions"></div>
-      </div>
+    <section class="ld-features" aria-label="Wat je krijgt">
+      <article class="ld-feature">
+        <span class="ld-shape circle" aria-hidden="true"></span>
+        <h2>Uitleg bij elke zet</h2>
+        <p>Beste zet, onnauwkeurig of blunder: de coach beoordeelt elke zet en legt in gewone taal uit waarom. Met pijlen voor de betere zet en de dreiging.</p>
+      </article>
+      <article class="ld-feature">
+        <span class="ld-shape square" aria-hidden="true"></span>
+        <h2>Een roadmap van 9 tegenstanders</h2>
+        <p>Van Piet de Pion tot Grootmeester Gijs, in drie rangen. Elke tegenstander heeft een leerdoel. Versla er een om de volgende vrij te spelen.</p>
+      </article>
+      <article class="ld-feature">
+        <span class="ld-shape triangle" aria-hidden="true"></span>
+        <h2>87 tactiekpuzzels</h2>
+        <p>Mat in 1, 2 en 3, vorken, penningen, spiesen en meer. Gecontroleerd door de engine, met hint en oplossing.</p>
+      </article>
+      <article class="ld-feature">
+        <span class="ld-shape bar" aria-hidden="true"></span>
+        <h2>Wedstrijd en statistiek</h2>
+        <p>Speel zonder hulp en krijg na afloop de volledige nabespreking. Zie hoe je nauwkeurigheid groeit en welke fouten je het vaakst maakt.</p>
+      </article>
+    </section>
 
-      <div class="card">
-        <h3>Zetten</h3>
-        <div class="movelist" id="moveList"></div>
-      </div>
+    <section class="ld-steps" aria-label="Zo werkt het">
+      <h2 class="ld-h2">Zo werkt het</h2>
+      <ol>
+        <li><b>Speel een zet</b><span>Sleep of klik een stuk. Mogelijke zetten zie je meteen op het bord.</span></li>
+        <li><b>Lees de uitleg</b><span>Was het goed? Wat dreigt de tegenstander? Wat was beter?</span></li>
+        <li><b>Probeer opnieuw</b><span>Na een fout mag je de zet overdoen. Zo leer je het echt.</span></li>
+      </ol>
+    </section>
 
-      <div class="card settings">
-        <h3>Instellingen</h3>
-        <label class="row">Jouw kleur
-          <select id="optColor">
-            <option value="w">Wit</option>
-            <option value="b">Zwart</option>
-            <option value="random">Willekeurig</option>
-          </select>
-        </label>
-        <label class="row" id="levelRow">Tegenstander
-          <select id="optLevel">
-            <option value="1">1 — Beginner</option>
-            <option value="2" selected>2 — Leerling</option>
-            <option value="3">3 — Clubspeler</option>
-            <option value="4">4 — Sterk</option>
-          </select>
-        </label>
-        <label class="row">Feedback
-          <select id="optFeedback">
-            <option value="live">Na elke zet</option>
-            <option value="after">Na de partij (wedstrijd)</option>
-          </select>
-        </label>
-        <label class="check"><input type="checkbox" id="optLegal" checked> Toon mogelijke zetten</label>
-        <label class="check"><input type="checkbox" id="optPause" checked> Stop bij fouten zodat ik opnieuw kan proberen</label>
-        <label class="check"><input type="checkbox" id="optEval" checked> Toon evaluatiebalk</label>
-        <label class="check"><input type="checkbox" id="optArrows" checked> Toon pijlen (beste zet / dreiging)</label>
-        <p class="note" id="levelNote">Kleur wordt toegepast bij een nieuwe partij.</p>
-        <p class="note">Wedstrijd: geen uitleg, hints of terugnemen tijdens de partij, wel een volledige nabespreking erna. Geldt vanaf een nieuwe partij.</p>
-      </div>
-
-      <div class="card legend">
-        <h3>Wat betekenen de beoordelingen?</h3>
-        <ul id="legend"></ul>
-        <p class="note"><span class="swatch green"></span> groene pijl = betere zet &nbsp; <span class="swatch red"></span> rode pijl = dreiging van de tegenstander</p>
-      </div>
-    </aside>
+    <section class="ld-road" aria-label="De tegenstanders">
+      <h2 class="ld-h2">Steeds sterkere tegenstanders</h2>
+      <ol class="ld-opps" id="ldOpps"></ol>
+      <a class="btn primary ld-big" href="app.html#roadmap">Bekijk de roadmap</a>
+    </section>
   </main>
 
-  <script src="js/chess.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/coach.js"></script>
+  <footer class="ld-foot">
+    <p>Je voortgang blijft op je eigen apparaat. Werkt ook offline en is te installeren als app.</p>
+    <p><a href="https://github.com/jochemjanssens/schaakcoach">Broncode op GitHub</a></p>
+  </footer>
+
   <script src="js/roadmap.js"></script>
-  <script src="js/puzzles.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/landing.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
 </body>
 </html>

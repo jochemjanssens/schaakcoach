@@ -6,9 +6,7 @@ Een website om te leren schaken. Je speelt tegen de computer en na **elke zet** 
 
 ## Starten
 
-Open `index.html` in je browser (dubbelklikken werkt). Er is geen installatie of internetverbinding nodig.
-
-Liever via een lokale server:
+`index.html` is de startpagina, `app.html` de app zelf. Dubbelklikken werkt, maar dan rekent de computer in de pagina zelf (geen Web Worker) en werkt offline gebruik niet. Beter via een lokale server:
 
 ```bash
 python3 -m http.server 8765
@@ -30,6 +28,9 @@ en ga naar http://localhost:8765.
 - **Hint** in twee stappen: eerst welk stuk, daarna de zet
 - 4 niveaus voor de tegenstander, spelen met wit of zwart, evaluatiebalk, zet terugnemen
 - Samenvatting met je nauwkeurigheid aan het einde van de partij
+- **Statistiek**: nauwkeurigheid per partij, welke soort fouten je het vaakst maakt (met een knop naar de passende puzzels), puzzels per thema en je recente partijen
+- **Vloeiend**: alle rekenwerk van engine en coach draait in een Web Worker, zodat de pagina niet bevriest terwijl de computer nadenkt
+- **Installeerbaar en offline** (PWA): zet Schaakcoach als app op je telefoon of computer; na het eerste bezoek werkt hij ook zonder internet
 - De partij wordt automatisch bewaard in je browser (localStorage): sluit je de pagina, dan ga je de volgende keer verder waar je was, inclusief alle feedback. **Nieuwe partij** begint opnieuw.
 
 ## Code
@@ -41,9 +42,19 @@ en ga naar http://localhost:8765.
 | `js/coach.js` | Beoordeling van zetten en uitleg in het Nederlands |
 | `js/roadmap.js` | Tegenstanders van de roadmap, sterren en voortgang |
 | `js/puzzles.js` | Puzzelset (gegenereerd) |
-| `js/app.js` | Bord, invoer, spelverloop en puzzels |
+| `js/brain.js` | Web Worker voor engine en coach (valt terug op de pagina zelf als een worker niet kan) |
+| `js/app.js` | Bord, invoer, spelverloop, puzzels, nabespreking en statistiek |
+| `js/landing.js`, `css/landing.css` | Startpagina |
+| `sw.js`, `manifest.webmanifest` | Offline gebruik en installeren als app |
+| `tests/` | Tests: perft, engine, coach, sterren en puzzels |
 | `tools/make-puzzles.js` | Genereert puzzels uit partijen tussen de computertegenstanders |
 | `tools/check-puzzles.js` | Controleert de puzzelset met diepere rekenkracht |
+
+## Tests
+
+```bash
+npm test
+```
 
 ## Puzzels opnieuw genereren
 

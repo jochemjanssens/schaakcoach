@@ -71,6 +71,8 @@
       state.game.turn === state.playerColor;
   }
 
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const toLegal = (g, m) => (m ? g.moves().find(x => sameMove(x, m)) || null : null);
   function curGame() { return state.view ? state.view.game : state.game; }
   function hiddenCoach() { return state.blind && !state.result; }
   function levelName() { return Engine.LEVELS[state.level].name; }
@@ -312,10 +314,12 @@
 
   function newGame(mode) {
     state.gen++;
+    Brain.cancel();
     leavePuzzle();
     if (mode && mode.type) state.mode = mode;
     state.aids = 0;
     state.blind = !!state.opts.blind;
+    state.gameId = Date.now().toString(36);
     state.view = null;
     state.endHTML = '';
     const c = $('optColor').value;
@@ -375,12 +379,14 @@
       .filter(k => sum.counts[k])
       .map(k => `<tr><td><span class="ic" style="--c:${Coach.CLASSES[k].color}">${Coach.CLASSES[k].icon}</span> ${Coach.CLASSES[k].label}</td><td>${sum.counts[k]}</td></tr>`).join('');
     let rmHTML = '';
+    let starsWon = 0;
     const o = roadmapOpp();
     if (o) {
       const won = res.type === 'mate' && res.winner === state.playerColor;
       if (won) {
         const stars = Roadmap.starsFor(sum.accuracy, state.aids > 0, state.blind);
         const r = Roadmap.recordWin(state.mode.idx, stars);
+        starsWon = stars;
         state.roadmapResult = r;
         const next = Roadmap.OPPONENTS[state.mode.idx + 1];
         rmHTML = `<div class="tip good"><span class="stars">${starsHTML(stars)}</span><br>Je hebt <b>${o.name}</b> verslagen!${
@@ -398,6 +404,7 @@
       </div>`;
     $('feedback').insertAdjacentHTML('beforeend', html);
     state.endHTML = $('feedback').innerHTML;
+    recordGame(res, sum, starsWon);
     setStatus('Partij afgelopen.');
     setEndActions();
     render();
@@ -445,9 +452,8 @@
     render();
     setStatus(state.blind ? 'De computer denkt na…' : 'Coach bekijkt je zet…', true);
     const gen = state.gen;
-    setTimeout(() => {
+    Brain.run('analyze', before.fen(), m, { prevUserMove, hintUsed: entry.hint }).then(fb => {
       if (gen !== state.gen) return;
-      const fb = Coach.analyze(before, m, { prevUserMove, hintUsed: entry.hint });
       entry.fb = fb;
       if (state.blind) {
         // Wedstrijd: beoordeling bewaren voor de nabespreking, niets laten zien.
@@ -483,7 +489,14 @@
         render();
         engineTurn();
       }
-    }, 40);
+    }, err => { if (gen === state.gen) brainError(err); });
+  }
+
+  function brainError(err) {
+    console.error(err);
+    state.busy = false;
+    setStatus('Er ging iets mis bij het rekenen. Probeer een nieuwe partij.');
+    render();
   }
 
   function retry() {
@@ -517,11 +530,11 @@
     render();
     setStatus('De computer denkt na…', true);
     const gen = state.gen;
-    setTimeout(() => {
+    const g0 = state.game;
+    Promise.all([Brain.run('choose', g0.fen(), engineConfig(), state.keys.slice()), sleep(350)]).then(([choice]) => {
       if (gen !== state.gen) return;
       const g = state.game;
-      const choice = Engine.chooseMove(g, engineConfig(), state.keys);
-      const m = g.moves().find(x => sameMove(x, choice));
+      const m = toLegal(g, choice);
       if (!m) { state.busy = false; render(); return; }
       const san = g.san(m);
       g.make(m);
@@ -537,7 +550,7 @@
       if (res) { finishGame(res); return; }
       setStatus('Jij bent aan zet.');
       render();
-    }, 350);
+    }, err => { if (gen === state.gen) brainError(err); });
   }
 
   function undoMove() {
@@ -545,6 +558,7 @@
     if (state.awaiting) { retry(); return; }
     if (!state.entries.some(e => e.by === 'user')) return;
     state.gen++;
+    Brain.cancel();
     state.aids++;
     while (state.entries.length) {
       const e = state.entries.pop();
@@ -578,20 +592,20 @@
       render();
       setStatus('Coach zoekt een goede zet…', true);
       const gen = state.gen;
-      setTimeout(() => {
+      Brain.run('think', g.fen(), { maxDepth: 8, timeMs: 900, minDepth: 4 }).then(r => {
         if (gen !== state.gen) return;
-        const r = Engine.think(g, { maxDepth: 8, timeMs: 900, minDepth: 4 });
         state.busy = false;
-        if (!r) { render(); return; }
-        state.hintMove = r.move;
+        const hm = r && toLegal(g, r.move);
+        if (!hm) { render(); return; }
+        state.hintMove = hm;
         state.hintStage = 1;
         state.hintUsed = true;
         state.aids++;
-        const p = g.board[r.move.from];
-        $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(r.move.from)}</b>.</p><p class="note">Klik nog een keer op Hint om de zet te zien.</p>`;
+        const p = g.board[hm.from];
+        $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(hm.from)}</b>.</p><p class="note">Klik nog een keer op Hint om de zet te zien.</p>`;
         setStatus('Jij bent aan zet.');
         render();
-      }, 40);
+      }, err => { if (gen === state.gen) brainError(err); });
     } else if (state.hintStage === 1) {
       state.hintStage = 2;
       state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
@@ -800,6 +814,7 @@
   function loadFen(fen, mode) {
     newGame(mode || { type: 'free' });
     state.gen++;
+    Brain.cancel();
     state.game = new Chess(fen);
     state.startFen = fen;
     state.keys = [state.game.key()];
@@ -825,6 +840,7 @@
         mode: state.mode,
         aids: state.aids,
         blind: state.blind,
+        gameId: state.gameId,
         awaiting: state.awaiting,
         arrows: state.arrows.filter(a => !a.always),
         feedback: state.view ? state.endHTML : $('feedback').innerHTML,
@@ -856,6 +872,7 @@
     }
 
     state.gen++;
+    Brain.cancel();
     leavePuzzle();
     Object.assign(state, {
       game, keys, entries,
@@ -863,7 +880,7 @@
       playerColor: data.playerColor === 'b' ? 'b' : 'w',
       mode: (data.mode && data.mode.type === 'roadmap' && Roadmap.OPPONENTS[data.mode.idx]) ? { type: 'roadmap', idx: data.mode.idx } : { type: 'free' },
       aids: Number(data.aids) || 0,
-      blind: !!data.blind, view: null, endHTML: '',
+      blind: !!data.blind, view: null, endHTML: '', gameId: data.gameId || Date.now().toString(36),
       flipped: !!data.flipped,
       evalWhite: Number(data.evalWhite) || 0,
       arrows: Array.isArray(data.arrows) ? data.arrows : [],
@@ -946,10 +963,14 @@
     newGame({ type: 'roadmap', idx: i });
   }
 
+  const HASH = { play: '', roadmap: '#roadmap', puzzles: '#puzzels', stats: '#statistiek' };
   function showView(v) {
     $('roadmapView').hidden = v !== 'roadmap';
     $('puzzlesView').hidden = v !== 'puzzles';
+    $('statsView').hidden = v !== 'stats';
     $('playView').hidden = v !== 'play';
+    if (v === 'stats') renderStats();
+    try { history.replaceState(null, '', location.pathname + (HASH[v] || '')); } catch (err) { /* negeren */ }
     const tab = v === 'play' && state.mode.type === 'puzzle' ? 'puzzles' : v;
     document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.view === tab));
     if (v === 'roadmap') renderRoadmap();
@@ -1012,8 +1033,6 @@
   const THEME_ORDER = ['mate1', 'mate2', 'mate3', 'hanging', 'fork', 'pin', 'skewer', 'discovered', 'promotion', 'material'];
   const LEVELS_PZ = { 1: 'Makkelijk', 2: 'Gemiddeld', 3: 'Moeilijk' };
   const PZ_KEY = 'schaakcoach-puzzles';
-  const isMateScore = s => Math.abs(s) > Engine.MATE - 1000;
-  const mateInScore = s => Math.ceil((Engine.MATE - Math.abs(s)) / 2);
 
   function loadPz() {
     try {
@@ -1099,6 +1118,7 @@
     const pz = PUZ.find(p => p.id === id);
     if (!pz) return;
     state.gen++;
+    Brain.cancel();
     state.mode = { type: 'puzzle', id };
     state.blind = false;
     state.view = null;
@@ -1182,21 +1202,12 @@
     render();
     setStatus('Even kijken…', true);
     const gen = state.gen;
-    setTimeout(() => {
+    Brain.run('puzzleCheck', before.fen(), m, expected, P.pz.moves - P.done).then(({ ok, reply }) => {
       if (gen !== state.gen) return;
-      const best = Engine.think(before, { maxDepth: 6, timeMs: 600, minDepth: 4 });
-      const d = Math.max(3, best.depth - 1);
-      const mine = Engine.evalAfterMove(before, m, d);
-      let ref = best.score;
-      if (expected) ref = Math.max(ref, Engine.evalAfterMove(before, expected, d).score);
-      const left = P.pz.moves - P.done;
-      const ok = isMateScore(ref) && ref > 0
-        ? isMateScore(mine.score) && mine.score > 0 && mateInScore(mine.score) <= left
-        : mine.score >= ref - 60 && mine.score >= 150;
       state.busy = false;
-      if (ok) { P.onLine = false; P.nextReply = mine.reply[0] || null; puzzleCorrect(true); }
-      else puzzleWrong(mine.reply[0] || null);
-    }, 40);
+      if (ok) { P.onLine = false; P.nextReply = reply; puzzleCorrect(true); }
+      else puzzleWrong(reply);
+    }, err => { if (gen === state.gen) brainError(err); });
   }
 
   function puzzleCorrect(alt) {
@@ -1210,20 +1221,25 @@
     render();
     setStatus('De tegenstander zet…', true);
     const gen = state.gen;
-    setTimeout(() => {
+    (async () => {
+      await sleep(500);
       if (gen !== state.gen) return;
       let r = null;
       if (P.onLine) r = fromUci(g, P.pz.line[P.ply]);
       else {
-        r = P.nextReply ? g.moves().find(x => sameMove(x, P.nextReply)) : null;
-        if (!r) { const t = Engine.think(g, { maxDepth: 5, timeMs: 500, minDepth: 3 }); r = t && g.moves().find(x => sameMove(x, t.move)); }
+        r = toLegal(g, P.nextReply);
+        if (!r) {
+          const t = await Brain.run('think', g.fen(), { maxDepth: 5, timeMs: 500, minDepth: 3 });
+          if (gen !== state.gen) return;
+          r = t && toLegal(g, t.move);
+        }
       }
       P.nextReply = null;
       if (r) { playOpponent(r); P.ply++; }
       state.busy = false;
       setStatus('Jij bent aan zet.');
       render();
-    }, 500);
+    })().catch(err => { if (gen === state.gen) brainError(err); });
   }
 
   function puzzleWrong(reply) {
@@ -1255,19 +1271,25 @@
     }, 1400);
   }
 
-  function puzzleTarget() {
+  async function puzzleTarget() {
     const P = state.puzzle, g = state.game;
     if (P.onLine) return fromUci(g, P.pz.line[P.ply]);
-    const t = Engine.think(g, { maxDepth: 6, timeMs: 600, minDepth: 4 });
-    return t && g.moves().find(x => sameMove(x, t.move));
+    const t = await Brain.run('think', g.fen(), { maxDepth: 6, timeMs: 600, minDepth: 4 });
+    return t && toLegal(g, t.move);
   }
 
-  function puzzleHint() {
+  async function puzzleHint() {
     const P = state.puzzle, g = state.game;
     P.helped = true;
     if (state.hintStage === 0) {
-      state.hintMove = puzzleTarget();
-      if (!state.hintMove) return;
+      const gen = state.gen;
+      state.busy = true;
+      render();
+      const hm = await puzzleTarget();
+      if (gen !== state.gen) return;
+      state.busy = false;
+      state.hintMove = hm;
+      if (!state.hintMove) { render(); return; }
       state.hintStage = 1;
       const p = g.board[state.hintMove.from];
       puzzleIntro(`<div class="tip info">Kijk eens naar je <b>${NAME[typeOf(p)]}</b> op <b>${sqName(state.hintMove.from)}</b>. Nog een keer op Hint toont de zet.</div>`);
@@ -1288,10 +1310,11 @@
     state.arrows = [];
     state.hintStage = 0;
     const gen = state.gen;
-    const step = () => {
+    const step = async () => {
       if (gen !== state.gen) return;
       const g = state.game;
-      const m = puzzleTarget();
+      const m = await puzzleTarget();
+      if (gen !== state.gen) return;
       if (!m) { state.busy = false; puzzleSolved(); return; }
       state.entries.push({ by: 'user', san: g.san(m), move: m, fb: null });
       g.make(m);
@@ -1301,10 +1324,14 @@
       P.ply++;
       render();
       if (P.done >= P.pz.moves || !g.moves().length) { state.busy = false; puzzleSolved(); return; }
-      setTimeout(() => {
+      setTimeout(async () => {
         if (gen !== state.gen) return;
-        const r = P.onLine ? fromUci(g, P.pz.line[P.ply]) : null;
-        const t = r || (() => { const x = Engine.think(g, { maxDepth: 5, timeMs: 400, minDepth: 3 }); return x && g.moves().find(y => sameMove(y, x.move)); })();
+        let t = P.onLine ? fromUci(g, P.pz.line[P.ply]) : null;
+        if (!t) {
+          const x = await Brain.run('think', g.fen(), { maxDepth: 5, timeMs: 400, minDepth: 3 });
+          if (gen !== state.gen) return;
+          t = x && toLegal(g, x.move);
+        }
         if (t) { playOpponent(t); P.ply++; }
         render();
         setTimeout(step, 700);
@@ -1364,8 +1391,147 @@
     if (id) startPuzzle(id);
   });
 
+
+  // ------------------------------------------------------------ partijgeschiedenis en statistiek
+
+  const HISTORY_KEY = 'schaakcoach-history';
+  function loadHistory() {
+    try { const h = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); return Array.isArray(h) ? h : []; } catch (err) { return []; }
+  }
+  function recordGame(res, sum, stars) {
+    if (state.mode.type === 'puzzle' || !sum.moves) return;
+    const motifs = {};
+    for (const e of state.entries) if (e.by === 'user' && e.fb && e.fb.motif) motifs[e.fb.motif] = (motifs[e.fb.motif] || 0) + 1;
+    const o = roadmapOpp();
+    const rec = {
+      id: state.gameId, t: Date.now(),
+      opp: o ? o.name : `Computer (${levelName()})`, rm: o ? state.mode.idx : null,
+      color: state.playerColor,
+      result: res.type === 'mate' ? (res.winner === state.playerColor ? 'win' : 'loss') : 'draw',
+      acc: Math.round(sum.accuracy), moves: sum.moves, counts: sum.counts, motifs,
+      blind: state.blind, aids: state.aids, stars,
+    };
+    const h = loadHistory().filter(x => x.id !== rec.id);
+    h.push(rec);
+    try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(-300))); } catch (err) { /* negeren */ }
+  }
+
+  const MOTIFS = {
+    hanging: { label: 'Stuk laten hangen', tip: 'Kijk na elke zet: welk stuk van mij kan de tegenstander slaan?', theme: 'hanging' },
+    lostMaterial: { label: 'Materiaal verloren', tip: 'Tel bij een ruil de waarde: wat geef je weg en wat krijg je terug?', theme: 'material' },
+    allowedFork: { label: 'Vork toegelaten', tip: 'Let op velden waar een paard twee stukken tegelijk aanvalt.', theme: 'fork' },
+    allowedMate: { label: 'Mat toegelaten', tip: 'Houd je koning veilig: welke schaakjes kan de tegenstander geven?', theme: 'mate1' },
+    missedMate: { label: 'Mat gemist', tip: 'Bekijk elke zet eerst alle schaakjes die je kunt geven.', theme: 'mate1' },
+    missedCapture: { label: 'Gratis materiaal laten liggen', tip: 'Zoek onbeschermde stukken van de tegenstander.', theme: 'hanging' },
+    missedFork: { label: 'Vork gemist', tip: 'Zoek zetten die twee stukken tegelijk aanvallen.', theme: 'fork' },
+    other: { label: 'Minder goede zet', tip: 'Geen directe tactiek, maar er was een beter plan. Lees de uitleg in de nabespreking.', theme: null },
+  };
+  const RESULT = { win: 'Gewonnen', loss: 'Verloren', draw: 'Remise' };
+  const fmtDate = t => new Date(t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
+  const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
+
+  function renderStats() {
+    const H = loadHistory();
+    const prog = Roadmap.load();
+    const starsTot = Roadmap.OPPONENTS.reduce((n, o) => n + (prog[o.id] || 0), 0);
+    const pz = loadPz();
+    const solvedN = PUZ.filter(p => pz.solved[p.id]).length;
+    const w = H.filter(g => g.result === 'win').length, d = H.filter(g => g.result === 'draw').length, l = H.length - w - d;
+    const last10 = H.slice(-10).map(g => g.acc), prev10 = H.slice(-20, -10).map(g => g.acc);
+    const delta = prev10.length >= 3 && last10.length ? Math.round(avg(last10) - avg(prev10)) : null;
+
+    const tile = (label, value, sub) => `<div class="st-tile"><div class="st-label">${label}</div><div class="st-value">${value}</div><div class="st-sub">${sub}</div></div>`;
+    $('stTiles').innerHTML = [
+      tile('Partijen', H.length, H.length ? `${w} gewonnen · ${d} remise · ${l} verloren` : 'Nog geen partijen uitgespeeld'),
+      tile('Nauwkeurigheid', last10.length ? Math.round(avg(last10)) + '%' : '–',
+        last10.length ? `gemiddeld, laatste ${last10.length} partijen${delta !== null ? ` · <b>${delta >= 0 ? '+' : '−'}${Math.abs(delta)}</b> t.o.v. de 10 daarvoor` : ''}` : 'Speel een partij uit'),
+      tile('Roadmap', `${starsTot}<small>/${Roadmap.OPPONENTS.length * 3} ★</small>`, `${Roadmap.OPPONENTS.filter(o => prog[o.id] >= 1).length} van ${Roadmap.OPPONENTS.length} tegenstanders verslagen`),
+      tile('Puzzels', `${solvedN}<small>/${PUZ.length}</small>`, `opgelost · beste reeks zonder fouten: ${pz.best}`),
+    ].join('');
+
+    // nauwkeurigheid per partij (laatste 30)
+    const G = H.slice(-30);
+    if (!G.length) {
+      $('stAcc').innerHTML = '<p class="st-empty">Speel een partij uit om hier je nauwkeurigheid per partij te zien.</p>';
+    } else {
+      const W = 640, Hh = 200, padL = 34, padB = 24, padT = 10;
+      const bw = (W - padL) / Math.max(G.length, 10);
+      const y = v => padT + (Hh - padT - padB) * (1 - v / 100);
+      let svg = `<svg class="st-chart" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Nauwkeurigheid per partij, laatste ${G.length} partijen">`;
+      for (const v of [0, 50, 100]) svg += `<line class="grid" x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="axis" x="${padL - 6}" y="${y(v) + 4}" text-anchor="end">${v}%</text>`;
+      G.forEach((g, i) => {
+        const x = padL + i * bw + 1, h = Math.max(2, y(0) - y(g.acc)), wb = Math.max(2, bw - 2);
+        const r = Math.min(4, wb / 2);
+        const top = y(0) - h;
+        const tip = `${fmtDate(g.t)} · ${g.opp} · ${RESULT[g.result]} · ${g.acc}%${g.blind ? ' · wedstrijd' : ''}`;
+        svg += `<g class="st-bar" data-tip="${tip}"><rect class="hit" x="${x - 1}" y="${padT}" width="${bw}" height="${Hh - padT - padB}"/>
+          <path class="bar" d="M${x},${y(0)} V${top + r} Q${x},${top} ${x + r},${top} H${x + wb - r} Q${x + wb},${top} ${x + wb},${top + r} V${y(0)} Z"/>
+          <text class="res ${g.result}" x="${x + wb / 2}" y="${Hh - 6}" text-anchor="middle">${{ win: 'W', loss: 'V', draw: 'R' }[g.result]}</text></g>`;
+      });
+      svg += '</svg>';
+      $('stAcc').innerHTML = svg + '<p class="note">Onder elke staaf: W gewonnen, R remise, V verloren. Beweeg over een staaf voor details.</p>';
+    }
+
+    // soorten fouten (laatste 20 partijen)
+    const mc = {};
+    H.slice(-20).forEach(g => Object.entries(g.motifs || {}).forEach(([k, n]) => { mc[k] = (mc[k] || 0) + n; }));
+    const rows = Object.entries(mc).filter(([k]) => MOTIFS[k]).sort((a, b) => b[1] - a[1]);
+    const max = rows.length ? rows[0][1] : 1;
+    $('stMotifs').innerHTML = rows.length
+      ? `<p class="note" style="margin:0 0 10px">Fouten en onnauwkeurigheden in je laatste ${Math.min(20, H.length)} partijen.</p>` + rows.map(([k, n], i) => {
+        const M = MOTIFS[k];
+        return `<div class="st-row" data-tip="${M.label}: ${n}×">
+          <div class="st-row-head"><span>${M.label}</span><b>${n}</b></div>
+          <div class="st-track"><div class="st-fill motif" style="width:${n / max * 100}%"></div></div>
+          ${i < 3 ? `<p class="st-tip">${M.tip}${M.theme ? ` <button class="st-link" data-theme="${M.theme}">Oefen: ${THEMES[M.theme].label}</button>` : ''}</p>` : ''}
+        </div>`;
+      }).join('')
+      : `<p class="st-empty">${H.length ? 'Geen fouten gevonden in je partijen. Knap!' : 'Nog niets te zien. Na een uitgespeelde partij zie je hier welke soort fouten je het vaakst maakt.'}</p>`;
+
+    // puzzels per thema
+    $('stPuzzles').innerHTML = THEME_ORDER.map(t => {
+      const all = PUZ.filter(p => p.theme === t);
+      if (!all.length) return '';
+      const ok = all.filter(p => pz.solved[p.id]).length;
+      return `<div class="st-row" data-tip="${THEMES[t].label}: ${ok} van ${all.length} opgelost">
+        <div class="st-row-head"><button class="st-link plain" data-theme="${t}">${THEMES[t].label}</button><b>${ok}/${all.length}</b></div>
+        <div class="st-track"><div class="st-fill" style="width:${ok / all.length * 100}%"></div></div></div>`;
+    }).join('');
+
+    // recente partijen
+    $('stGames').innerHTML = H.length ? `<table class="st-table"><thead><tr><th>Datum</th><th>Tegenstander</th><th>Kleur</th><th>Uitslag</th><th>Nauwk.</th><th>Speelwijze</th></tr></thead><tbody>${
+      H.slice(-15).reverse().map(g => `<tr><td>${fmtDate(g.t)}</td><td>${g.opp}${g.stars ? ` <span class="stars small">${'★'.repeat(g.stars)}</span>` : ''}</td><td>${g.color === 'w' ? 'Wit' : 'Zwart'}</td>
+        <td><span class="res-tag ${g.result}">${RESULT[g.result]}</span></td><td><b>${g.acc}%</b></td><td>${g.blind ? 'Wedstrijd' : 'Met coach'}</td></tr>`).join('')
+    }</tbody></table>` : '<p class="st-empty">Nog geen partijen. Ga naar <b>Spelen</b> of de <b>Roadmap</b>.</p>';
+  }
+
+  $('statsView').addEventListener('click', e => {
+    const b = e.target.closest('[data-theme]');
+    if (!b) return;
+    state.pzFilter = b.dataset.theme;
+    $('pzLevel').value = '0';
+    showView('puzzles');
+  });
+
+  // zwevende uitleg bij staven en rijen
+  const tipEl = document.createElement('div');
+  tipEl.className = 'st-tooltip';
+  tipEl.hidden = true;
+  document.body.appendChild(tipEl);
+  $('statsView').addEventListener('pointermove', e => {
+    const t = e.target.closest('[data-tip]');
+    if (!t) { tipEl.hidden = true; return; }
+    tipEl.textContent = t.dataset.tip;
+    tipEl.hidden = false;
+    const x = Math.min(e.clientX + 14, window.innerWidth - tipEl.offsetWidth - 8);
+    tipEl.style.transform = `translate(${x}px, ${e.clientY + 16}px)`;
+  });
+  $('statsView').addEventListener('pointerleave', () => { tipEl.hidden = true; });
+
   window.addEventListener('pagehide', saveGame);
 
   loadSettings();
   if (!restoreGame()) newGame();
+  const startView = { '#roadmap': 'roadmap', '#puzzels': 'puzzles', '#statistiek': 'stats' }[location.hash];
+  if (startView) showView(startView);
 })();

@@ -219,10 +219,13 @@
     const replySan = replyMove ? after.san(replyMove, afterLegal) : null;
     const details = [];
     let retryHint = 'Kijk nog eens goed naar de stelling voordat je zet.';
+    // Soort fout, voor de statistiek: wat ging er vooral mis?
+    let motif = null;
+    const setMotif = m => { if (!motif) motif = m; };
 
     // --- Wat deed jouw zet? ---------------------------------------------
     if (!afterLegal.length && after.inCheck()) {
-      details.push('Schaakmat! Je hebt de partij gewonnen. 🎉');
+      details.push('Schaakmat! Je hebt de partij gewonnen.');
     } else if (!afterLegal.length) {
       details.push('Pat: de tegenstander heeft geen legale zetten maar staat niet schaak. Dat is remise.');
     }
@@ -256,13 +259,16 @@
             ? `Hierna zet de tegenstander mat met ${mv(replySan)}!`
             : `De tegenstander heeft nu een gedwongen mat in ${n}, te beginnen met ${mv(replySan)}.`);
           retryHint = 'Let op de veiligheid van je koning: welke schaakjes kan de tegenstander geven?';
+          setMotif('allowedMate');
         } else if (replyMove.captured) {
           const victim = typeOf(replyMove.captured);
           const recapture = afterReply.isAttacked(replyMove.to, me);
           if (!recapture) {
             details.push(`Je ${NAME[victim]} op ${sqName(replyMove.to)} staat nu onbeschermd: de tegenstander slaat hem met ${mv(replySan)}.`);
+            setMotif('hanging');
           } else if (VALUE[victim] > VALUE[typeOf(replyMove.piece)]) {
             details.push(`De tegenstander wint materiaal met ${mv(replySan)}: een ${NAME[typeOf(replyMove.piece)]} slaat je ${NAME[victim]}.`);
+            setMotif('lostMaterial');
           } else {
             details.push(`De tegenstander antwoordt sterk met ${mv(replySan)}.`);
           }
@@ -272,6 +278,7 @@
           if (fk.length) {
             details.push(`Met ${mv(replySan)} maakt de tegenstander een <b>vork</b>: ${fk.map(s => `je ${NAME[typeOf(afterReply.board[s])]} op ${sqName(s)}`).join(' en ')} worden tegelijk aangevallen.`);
             retryHint = 'Kijk uit voor dubbele aanvallen (vorken), vooral met het paard.';
+            setMotif('allowedFork');
           } else if (afterReply.inCheck()) {
             details.push(`De tegenstander antwoordt met het sterke schaak ${mv(replySan)}.`);
             retryHint = 'Welke schaakjes kan de tegenstander na jouw zet geven?';
@@ -286,14 +293,17 @@
         const n = mateIn(bestScore);
         details.push(n === 1 ? `Je miste schaakmat: ${mv(bestSan)}!` : `Je had een gedwongen mat in ${n}, te beginnen met ${mv(bestSan)}.`);
         retryHint = n === 1 ? 'Er is een schaakmat in één zet. Kijk naar alle schaakjes!' : 'Er is een gedwongen mat. Begin met de schaakjes.';
+        setMotif('missedMate');
       } else if (best.move.captured) {
         const ci = captureInfo(before, best.move);
         if (!ci.defended) {
           details.push(`Met ${mv(bestSan)} had je een onbeschermde ${NAME[ci.victim]} kunnen slaan.`);
           retryHint = 'Er staat een stuk van de tegenstander onbeschermd. Kun je het vinden?';
+          setMotif('missedCapture');
         } else if (ci.gain > 0) {
           details.push(`Met ${mv(bestSan)} had je materiaal gewonnen (je ${NAME[ci.attacker]} slaat een ${NAME[ci.victim]}).`);
           retryHint = 'Kijk of je iets voordelig kunt slaan.';
+          setMotif('missedCapture');
         } else details.push(`Beter was ${mv(bestSan)}.`);
       } else {
         const bAfter = before.clone();
@@ -302,6 +312,7 @@
         if (fk.length) {
           details.push(`Met ${mv(bestSan)} had je een <b>vork</b> kunnen maken: een aanval op twee stukken tegelijk.`);
           retryHint = 'Zoek een zet die twee stukken van de tegenstander tegelijk aanvalt.';
+          setMotif('missedFork');
         } else if (bAfter.inCheck()) {
           details.push(`Beter was het schaak ${mv(bestSan)}.`);
         } else {
@@ -315,6 +326,7 @@
         if (hang.length) {
           const s = hang[0];
           details.push(`Let op: je ${NAME[typeOf(after.board[s])]} op ${sqName(s)} wordt aangevallen en is niet goed gedekt.`);
+          setMotif('hanging');
         }
       }
     } else if (cls === 'good' && !sameMove(best.move, move)) {
@@ -338,6 +350,7 @@
       userScore, bestScore, loss, accuracy, whiteScore,
       evalText: fmtEval(whiteScore), evalWords: evalWords(userScore),
       retryHint, depth: best.depth,
+      motif: bad ? (motif || 'other') : null,
       gameOver: afterLegal.length === 0,
     });
   }

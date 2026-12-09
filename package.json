@@ -1,0 +1,9 @@
+{
+  "name": "schaakcoach",
+  "private": true,
+  "description": "Leer schaken met feedback op elke zet",
+  "scripts": {
+    "test": "node --test tests/",
+    "check-puzzles": "node tools/check-puzzles.js"
+  }
+}
