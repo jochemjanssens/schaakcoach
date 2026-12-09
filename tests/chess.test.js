@@ -94,11 +94,12 @@ test('coach: beste zet, blunder en mat', () => {
   assert.equal(sqName(missed.bestMove.from) + sqName(missed.bestMove.to), 'a1a8');
 });
 
-test('coach: Nederlandse notatie en samenvatting', () => {
-  assert.equal(Coach.dutchSan('Nf3'), 'Pf3');
-  assert.equal(Coach.dutchSan('Bxe5+'), 'Lxe5+');
-  assert.equal(Coach.dutchSan('e8=Q#'), 'e8=D#');
-  assert.equal(Coach.dutchSan('O-O'), 'O-O');
+test('coach: notatie en samenvatting', () => {
+  // Engelse notatie: K, Q, R, B, N
+  assert.equal(Coach.fmtSan('Nf3'), 'Nf3');
+  assert.equal(Coach.fmtSan('Bxe5+'), 'Bxe5+');
+  assert.equal(Coach.fmtSan('e8=Q#'), 'e8=Q#');
+  assert.equal(new Chess().san(new Chess().moves().find(m => sqName(m.from) === 'g1' && sqName(m.to) === 'f3')), 'Nf3');
   const sum = Coach.summarize([{ cls: 'best', accuracy: 100 }, { cls: 'blunder', accuracy: 20 }]);
   assert.equal(sum.moves, 2);
   assert.equal(sum.accuracy, 60);

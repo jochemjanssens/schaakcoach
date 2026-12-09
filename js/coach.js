@@ -39,8 +39,9 @@
   const isMate = s => Math.abs(s) > MATE - 1000;
   const mateIn = s => Math.ceil((MATE - Math.abs(s)) / 2);
 
-  function dutchSan(san) {
-    return san.replace(/[NBRQ]/g, c => ({ N: 'P', B: 'L', R: 'T', Q: 'D' })[c]);
+  /** Zetnotatie zoals getoond: Engelse letters (K, Q, R, B, N), dus gewoon de SAN. */
+  function fmtSan(san) {
+    return san;
   }
 
   /** Winstkans (0..1) voor de speler bij een score in centipionnen. */
@@ -69,7 +70,7 @@
     return 'je staat verloren';
   }
 
-  const mv = san => `<b class="san">${dutchSan(san)}</b>`;
+  const mv = san => `<b class="san">${fmtSan(san)}</b>`;
 
   /** Kleinste waarde van een aanvaller van kleur `by` op sq (Infinity als geen). */
   function leastAttacker(pos, sq, by) {
@@ -345,8 +346,8 @@
     const accuracy = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * loss) - 3.1669));
 
     return Object.assign({ cls }, CLASSES[cls], {
-      san, dutch: dutchSan(san), headline: pick(HEADLINES[cls]), details, tips: tips.slice(0, 2),
-      bestMove: best.move, bestSan, bestDutch: dutchSan(bestSan), replyMove, replySan,
+      san, headline: pick(HEADLINES[cls]), details, tips: tips.slice(0, 2),
+      bestMove: best.move, bestSan, replyMove, replySan,
       userScore, bestScore, loss, accuracy, whiteScore,
       evalText: fmtEval(whiteScore), evalWords: evalWords(userScore),
       retryHint, depth: best.depth,
@@ -364,7 +365,7 @@
     return { counts, accuracy: fbs.length ? acc / fbs.length : 0, moves: fbs.length };
   }
 
-  const Coach = { analyze, summarize, fmtEval, evalWords, winProb, dutchSan, CLASSES, NAME };
+  const Coach = { analyze, summarize, fmtEval, evalWords, winProb, fmtSan, CLASSES, NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = Coach;
   else root.Coach = Coach;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -4,7 +4,7 @@
  * Lettertypen van Google: eerst de cache.
  * Verhoog VERSION als de lijst met bestanden verandert.
  */
-const VERSION = 'schaakcoach-v1';
+const VERSION = 'schaakcoach-v2';
 const FILES = [
   './', 'index.html', 'app.html', 'favicon.svg', 'manifest.webmanifest',
   'css/style.css', 'css/landing.css',

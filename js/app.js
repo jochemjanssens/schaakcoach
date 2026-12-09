@@ -228,7 +228,7 @@
       const fb = hiddenCoach() ? null : e.fb;
       const icon = fb ? `<span class="ic" style="--c:${fb.color}" title="${fb.label}">${fb.icon}</span>` : '';
       const cls = ['mv', e.by === 'user' && fb ? 'user' : '', i === state.shownEntry ? 'active' : ''].join(' ');
-      return `<span><span class="${cls}" data-i="${i}">${Coach.dutchSan(e.san)}${icon}</span></span>`;
+      return `<span><span class="${cls}" data-i="${i}">${Coach.fmtSan(e.san)}${icon}</span></span>`;
     }
   }
 
@@ -270,7 +270,7 @@
   function moveLabel(e) {
     const idx = state.entries.indexOf(e);
     const n = Math.floor(idx / 2) + 1;
-    return `${n}.${idx % 2 ? '..' : ''} ${Coach.dutchSan(e.san)}`;
+    return `${n}.${idx % 2 ? '..' : ''} ${Coach.fmtSan(e.san)}`;
   }
 
   function showFeedback(e, extra) {
@@ -459,7 +459,7 @@
         // Wedstrijd: beoordeling bewaren voor de nabespreking, niets laten zien.
         state.evalWhite = fb.whiteScore;
         state.busy = false;
-        $('feedback').innerHTML = `<p class="fb-headline">Wedstrijdpartij</p><p>Jij speelde <b class="san">${Coach.dutchSan(entry.san)}</b>. De coach bespreekt je zetten na afloop.</p>`;
+        $('feedback').innerHTML = `<p class="fb-headline">Wedstrijdpartij</p><p>Jij speelde <b class="san">${Coach.fmtSan(entry.san)}</b>. De coach bespreekt je zetten na afloop.</p>`;
         const res = gameResult();
         if (res) { finishGame(res); return; }
         render();
@@ -544,7 +544,7 @@
       state.busy = false;
       // pijlen van de vorige analyse blijven niet staan na de zet van de computer
       state.arrows = [];
-      const note = `<div class="opp-move">De computer speelde <b class="san">${Coach.dutchSan(san)}</b>${g.inCheck() ? ' — je staat <b>schaak</b>!' : '.'}</div>`;
+      const note = `<div class="opp-move">De computer speelde <b class="san">${Coach.fmtSan(san)}</b>${g.inCheck() ? ' — je staat <b>schaak</b>!' : '.'}</div>`;
       $('feedback').insertAdjacentHTML('beforeend', note);
       const res = gameResult();
       if (res) { finishGame(res); return; }
@@ -610,7 +610,7 @@
       state.hintStage = 2;
       state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
       const san = g.san(state.hintMove);
-      $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>De beste zet is <b class="san">${Coach.dutchSan(san)}</b>. Probeer te begrijpen waarom!</p>`;
+      $('feedback').innerHTML = `<p class="fb-headline">Hint</p><p>De beste zet is <b class="san">${Coach.fmtSan(san)}</b>. Probeer te begrijpen waarom!</p>`;
       render();
     }
   }
@@ -1248,7 +1248,7 @@
     const r = reply ? g.moves().find(x => sameMove(x, reply)) : null;
     let msg = '<div class="tip warn">✗ Dat is niet de oplossing.';
     if (r) {
-      msg += ` De tegenstander antwoordt met <b class="san">${Coach.dutchSan(g.san(r))}</b>.`;
+      msg += ` De tegenstander antwoordt met <b class="san">${Coach.fmtSan(g.san(r))}</b>.`;
       state.arrows = [{ from: r.from, to: r.to, color: '#d23c3c', always: true }];
     }
     msg += ' Probeer het nog eens.</div>';
@@ -1296,7 +1296,7 @@
     } else {
       state.hintStage = 2;
       state.arrows = [{ from: state.hintMove.from, to: state.hintMove.to, color: '#3a7bd5', always: true }];
-      puzzleIntro(`<div class="tip info">De zet is <b class="san">${Coach.dutchSan(g.san(state.hintMove))}</b>.</div>`);
+      puzzleIntro(`<div class="tip info">De zet is <b class="san">${Coach.fmtSan(g.san(state.hintMove))}</b>.</div>`);
     }
     render();
   }
@@ -1355,7 +1355,7 @@
     savePz(prog);
 
     const sol = state.entries.filter((e, i) => !(P.pz.pre && i === 0));
-    const line = sol.map(e => `<b class="san">${Coach.dutchSan(e.san)}</b>`).join(' ');
+    const line = sol.map(e => `<b class="san">${Coach.fmtSan(e.san)}</b>`).join(' ');
     const t = THEMES[P.pz.theme];
     const title = P.gaveUp ? 'Dit was de oplossing' : clean ? 'Opgelost!' : '✓ Opgelost, met wat hulp';
     const streak = clean ? `<p class="note">Reeks zonder fouten: <b>${prog.streak}</b>${prog.streak === prog.best && prog.streak > 1 ? ' — nieuw record!' : ''}</p>` : '';

@@ -6,7 +6,7 @@
   const sq = n => (8 - Number(n[1])) * 8 + 'abcdefgh'.indexOf(n[0]);
   const piece = (t, c) => `<svg class="pc ${c}" viewBox="0 0 45 45" aria-hidden="true"><use href="#p-${t}"/></svg>`;
 
-  // Voorbeeld: 1.e4 e5 2.Pf3 Pc6 en wit speelt 3.Pxe5?? (de pion is gedekt).
+  // Voorbeeld: 1.e4 e5 2.Nf3 Nc6 en wit speelt 3.Nxe5?? (de pion is gedekt).
   const FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R';
   const board = [];
   for (const ch of FEN.replace(/\//g, '')) {
