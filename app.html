@@ -70,8 +70,13 @@
       <button class="tab active" data-view="play">Spelen</button>
       <button class="tab" data-view="roadmap">Roadmap</button>
       <button class="tab" data-view="puzzles">Puzzels</button>
+      <button class="tab" data-view="notation">Notatie</button>
       <button class="tab" data-view="stats">Statistiek</button>
     </nav>
+    <button class="account-btn" id="btnAccount" type="button" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="7" r="4"/><path d="M2.5 19c0-4.4 3.4-7 7.5-7s7.5 2.6 7.5 7Z"/></svg>
+      <span class="acc-label">Inloggen</span><span class="acc-dot" aria-hidden="true"></span>
+    </button>
   </header>
 
   <section class="roadmap" id="roadmapView" hidden>
@@ -126,6 +131,46 @@
       </div>
     </div>
     <div class="pz-grid" id="pzGrid"></div>
+  </section>
+
+  <section class="notation" id="notationView" hidden>
+    <div class="rm-head">
+      <div>
+        <h1>Notatie</h1>
+        <p>Leer velden en zetten lezen en schrijven, zoals in elk schaakboek en elke app. Stukken schrijf je met hun Engelse letter: <b>K</b> koning, <b>Q</b> dame, <b>R</b> toren, <b>B</b> loper, <b>N</b> paard. Pionnen krijgen geen letter.</p>
+      </div>
+    </div>
+    <div class="nt-types" id="ntTypes" role="group" aria-label="Soort oefening"></div>
+    <div class="nt-layout">
+      <div class="nt-board-area">
+        <div class="board-container nt-board-container">
+          <div class="board" id="ntBoard"></div>
+          <svg class="arrows" id="ntArrows" viewBox="0 0 8 8" aria-hidden="true"></svg>
+        </div>
+        <div class="nt-tools">
+          <label class="check"><input type="checkbox" id="ntCoords" checked> Coördinaten tonen bij zetten</label>
+          <button class="btn" id="ntFlip" type="button">Draai bord</button>
+        </div>
+      </div>
+      <div class="nt-side">
+        <div class="card coach nt-panel" id="ntPanel" aria-live="polite"></div>
+        <div class="card nt-ref">
+          <h3>Spiekbriefje</h3>
+          <dl>
+            <dt>Nf3</dt><dd>paard naar f3</dd>
+            <dt>e4</dt><dd>pion naar e4 (geen letter)</dd>
+            <dt>Bxc6</dt><dd>loper slaat op c6</dd>
+            <dt>exd5</dt><dd>pion van de e-lijn slaat op d5</dd>
+            <dt>Qh5+</dt><dd>dame naar h5, schaak</dd>
+            <dt>Qf7#</dt><dd>dame naar f7, schaakmat</dd>
+            <dt>O-O</dt><dd>korte rokade</dd>
+            <dt>O-O-O</dt><dd>lange rokade</dd>
+            <dt>Nbd2</dt><dd>het paard van de b-lijn naar d2</dd>
+            <dt>e8=Q</dt><dd>pion promoveert tot dame</dd>
+          </dl>
+        </div>
+      </div>
+    </div>
   </section>
 
   <section class="stats" id="statsView" hidden>
@@ -225,12 +270,23 @@
     </aside>
   </main>
 
+  <dialog class="account-dialog" id="accountDialog" aria-labelledby="accTitle">
+    <div class="acc-head">
+      <h2 id="accTitle">Voortgang delen</h2>
+      <button class="acc-close" id="accClose" type="button" aria-label="Sluiten">&times;</button>
+    </div>
+    <div id="accountBody"></div>
+  </dialog>
+
+  <script src="js/config.js"></script>
   <script src="js/chess.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/coach.js"></script>
   <script src="js/brain.js"></script>
   <script src="js/roadmap.js"></script>
   <script src="js/puzzles.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/notation.js"></script>
   <script src="js/app.js"></script>
   <script>
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

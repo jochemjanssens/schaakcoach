@@ -30,6 +30,8 @@ en ga naar http://localhost:8765.
 - Samenvatting met je nauwkeurigheid aan het einde van de partij
 - **Statistiek**: nauwkeurigheid per partij, welke soort fouten je het vaakst maakt (met een knop naar de passende puzzels), puzzels per thema en je recente partijen
 - **Vloeiend**: alle rekenwerk van engine en coach draait in een Web Worker, zodat de pagina niet bevriest terwijl de computer nadenkt
+- **Notatie oefenen**: velden zoeken en noemen, opgeschreven zetten spelen en zetten opschrijven (rondes van 10, met record en spiekbriefje)
+- **Voortgang delen tussen apparaten**: log in met je e-mailadres (code per mail, geen wachtwoord) en je sterren, puzzels, statistiek en lopende partij staan op je gsm en laptop. Voortgang wordt samengevoegd, niet overschreven
 - **Installeerbaar en offline** (PWA): zet Schaakcoach als app op je telefoon of computer; na het eerste bezoek werkt hij ook zonder internet
 - De partij wordt automatisch bewaard in je browser (localStorage): sluit je de pagina, dan ga je de volgende keer verder waar je was, inclusief alle feedback. **Nieuwe partij** begint opnieuw.
 
@@ -45,10 +47,24 @@ en ga naar http://localhost:8765.
 | `js/brain.js` | Web Worker voor engine en coach (valt terug op de pagina zelf als een worker niet kan) |
 | `js/app.js` | Bord, invoer, spelverloop, puzzels, nabespreking en statistiek |
 | `js/landing.js`, `css/landing.css` | Startpagina |
+| `js/notation.js` | Notatie-oefeningen (opgaven maken en de oefenpagina) |
+| `js/sync.js`, `js/config.js` | Inloggen en voortgang delen via Supabase (uit zolang config.js leeg is) |
+| `supabase/schema.sql` | Databasetabel en toegangsregels voor het delen |
 | `sw.js`, `manifest.webmanifest` | Offline gebruik en installeren als app |
 | `tests/` | Tests: perft, engine, coach, sterren en puzzels |
 | `tools/make-puzzles.js` | Genereert puzzels uit partijen tussen de computertegenstanders |
 | `tools/check-puzzles.js` | Controleert de puzzelset met diepere rekenkracht |
+
+## Delen tussen apparaten instellen (Supabase)
+
+Dit kan in een bestaand (gratis) Supabase-project: de app gebruikt een eigen tabel, `schaakcoach_progress`.
+
+1. **SQL Editor**: voer `supabase/schema.sql` uit.
+2. **Authentication → URL Configuration → Redirect URLs**: voeg `https://jochemjanssens.github.io/schaakcoach/app.html` toe (plus `http://localhost:8765/app.html` om lokaal te testen). Laat de *Site URL* van je andere app staan.
+3. **Authentication → Sign In / Providers**: zorg dat *Email* aanstaat en nieuwe gebruikers zich mogen aanmelden.
+4. **Project Settings → API**: kopieer de *Project URL* en de *anon public* key naar `js/config.js`.
+
+Inloggen gaat met een link per mail. Wil je ook een code kunnen intypen (handig in de geïnstalleerde app op je gsm), zet dan `{{ .Token }}` in het e-mailsjabloon *Magic Link*. Dat sjabloon geldt wel voor alle apps in het project.
 
 ## Tests
 

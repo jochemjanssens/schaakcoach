@@ -828,8 +828,18 @@
 
   const GAME_KEY = 'schaakcoach-game';
 
+  // Tijdstip van de laatste echte verandering (zet, terugnemen, nieuwe partij), voor het delen tussen apparaten.
+  let lastSig = null;
+  const gameSig = () => `${state.gameId}|${state.entries.map(e => e.san).join(' ')}|${state.result ? 1 : 0}`;
+  const syncChanged = opts => { if (window.Sync) Sync.changed(opts); };
+
   function saveGame() {
     if (!state.game || state.mode.type === 'puzzle') return; // puzzels overschrijven je partij niet
+    const sig = gameSig();
+    if (sig !== lastSig) {
+      if (lastSig !== null) { state.gameUpdatedAt = Date.now(); syncChanged(); }
+      lastSig = sig;
+    }
     try {
       localStorage.setItem(GAME_KEY, JSON.stringify({
         v: 1,
@@ -841,6 +851,7 @@
         aids: state.aids,
         blind: state.blind,
         gameId: state.gameId,
+        updatedAt: state.gameUpdatedAt || 0,
         awaiting: state.awaiting,
         arrows: state.arrows.filter(a => !a.always),
         feedback: state.view ? state.endHTML : $('feedback').innerHTML,
@@ -881,6 +892,7 @@
       mode: (data.mode && data.mode.type === 'roadmap' && Roadmap.OPPONENTS[data.mode.idx]) ? { type: 'roadmap', idx: data.mode.idx } : { type: 'free' },
       aids: Number(data.aids) || 0,
       blind: !!data.blind, view: null, endHTML: '', gameId: data.gameId || Date.now().toString(36),
+      gameUpdatedAt: Number(data.updatedAt) || 0,
       flipped: !!data.flipped,
       evalWhite: Number(data.evalWhite) || 0,
       arrows: Array.isArray(data.arrows) ? data.arrows : [],
@@ -891,6 +903,7 @@
     $('promo').hidden = true;
     $('feedback').innerHTML = data.feedback || '';
     setActions([]);
+    lastSig = gameSig();
 
     const last = entries[entries.length - 1];
     const res = gameResult();
@@ -963,11 +976,13 @@
     newGame({ type: 'roadmap', idx: i });
   }
 
-  const HASH = { play: '', roadmap: '#roadmap', puzzles: '#puzzels', stats: '#statistiek' };
+  const HASH = { play: '', roadmap: '#roadmap', puzzles: '#puzzels', notation: '#notatie', stats: '#statistiek' };
   function showView(v) {
     $('roadmapView').hidden = v !== 'roadmap';
     $('puzzlesView').hidden = v !== 'puzzles';
     $('statsView').hidden = v !== 'stats';
+    $('notationView').hidden = v !== 'notation';
+    if (v === 'notation' && window.Notation) Notation.render();
     $('playView').hidden = v !== 'play';
     if (v === 'stats') renderStats();
     try { history.replaceState(null, '', location.pathname + (HASH[v] || '')); } catch (err) { /* negeren */ }
@@ -1012,6 +1027,7 @@
     b.textContent = 'Voortgang wissen';
     b.classList.remove('danger');
     Roadmap.reset();
+    syncChanged({ roadmapReset: true, now: true });
     renderRoadmap();
   });
 
@@ -1353,6 +1369,7 @@
     prog.streak = clean ? prog.streak + 1 : 0;
     prog.best = Math.max(prog.best, prog.streak);
     savePz(prog);
+    syncChanged({ now: true });
 
     const sol = state.entries.filter((e, i) => !(P.pz.pre && i === 0));
     const line = sol.map(e => `<b class="san">${Coach.fmtSan(e.san)}</b>`).join(' ');
@@ -1414,6 +1431,7 @@
     const h = loadHistory().filter(x => x.id !== rec.id);
     h.push(rec);
     try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h.slice(-300))); } catch (err) { /* negeren */ }
+    syncChanged({ now: true });
   }
 
   const MOTIFS = {
@@ -1530,8 +1548,48 @@
 
   window.addEventListener('pagehide', saveGame);
 
+  // ------------------------------------------------------------ delen tussen apparaten
+
+  function currentView() {
+    return ['roadmap', 'puzzles', 'stats', 'notation'].find(v => !$(v === 'stats' ? 'statsView' : v + 'View').hidden) || 'play';
+  }
+
+  let remoteGame = null;
+  document.addEventListener('schaakcoach:synced', e => {
+    const v = currentView();
+    if (v === 'roadmap') renderRoadmap();
+    if (v === 'puzzles') renderPuzzles();
+    if (v === 'stats') renderStats();
+    if (!e.detail.gameChanged) return;
+    let g = null;
+    try { g = JSON.parse(localStorage.getItem(GAME_KEY) || 'null'); } catch (err) { /* negeren */ }
+    // Onze eigen partij weer bewaren; de andere houden we vast tot de speler kiest.
+    saveGame();
+    if (!g || !Array.isArray(g.entries) || (g.gameId === state.gameId && g.entries.length <= state.entries.length)) return;
+    if (state.mode.type === 'puzzle' || state.busy) { remoteGame = g; return; }
+    if (!state.entries.length) { loadRemoteGame(g); return; }
+    remoteGame = g;
+    if (!$('remoteGameTip')) {
+      const n = g.entries.length;
+      $('feedback').insertAdjacentHTML('afterbegin', `<div class="tip info" id="remoteGameTip">Op je andere apparaat staat een recentere partij (${Math.ceil(n / 2)} ${Math.ceil(n / 2) === 1 ? 'zet' : 'zetten'}). <button class="st-link" id="btnRemoteGame">Daar verder spelen</button></div>`);
+    }
+  });
+  $('feedback').addEventListener('click', e => {
+    if (e.target.closest('#btnRemoteGame') && remoteGame) loadRemoteGame(remoteGame);
+  });
+  function loadRemoteGame(g) {
+    remoteGame = null;
+    try { localStorage.setItem(GAME_KEY, JSON.stringify(g)); } catch (err) { return; }
+    if (restoreGame()) {
+      showView('play');
+      $('feedback').insertAdjacentHTML('afterbegin', '<div class="tip good">Partij van je andere apparaat geladen.</div>');
+    }
+  }
+
   loadSettings();
   if (!restoreGame()) newGame();
-  const startView = { '#roadmap': 'roadmap', '#puzzels': 'puzzles', '#statistiek': 'stats' }[location.hash];
+  if (window.Sync) Sync.init();
+  if (window.Notation) Notation.init();
+  const startView = { '#roadmap': 'roadmap', '#puzzels': 'puzzles', '#notatie': 'notation', '#statistiek': 'stats' }[location.hash];
   if (startView) showView(startView);
 })();
