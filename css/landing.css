@@ -92,10 +92,12 @@ main { max-width: 1160px; margin: 0 auto; padding: 0 24px; }
 /* ------------------------------------------------------------ tegenstanders */
 .ld-road { margin-bottom: 72px; }
 .ld-opps { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 12px; position: relative; }
+.ld-opps { row-gap: 26px; }
 .ld-opps::before { content: ""; position: absolute; left: 30px; right: 30px; top: 32px; height: 4px; background: var(--rule); }
 .ld-opps li { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .ld-opps .rm-avatar { width: 64px; height: 64px; }
 .ld-opps .rm-avatar.t2::before { inset: 9px; }
+.ld-opps .rm-avatar.t3 { --tc: var(--green); }
 .ld-opp-name { font-size: 13px; font-weight: 700; line-height: 1.2; }
 
 .ld-foot { border-top: 3px solid var(--rule); padding: 22px 24px 36px; text-align: center; font-size: 14px; color: var(--muted); }

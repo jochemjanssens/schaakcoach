@@ -33,7 +33,7 @@
 
   // De tegenstanders van de roadmap
   const GLYPH = { '♟': 'p', '♝': 'b', '♞': 'n', '♜': 'r', '♛': 'q', '♚': 'k', '♖': 'r', '♕': 'q', '♔': 'k' };
-  const tierOf = i => (i <= 2 ? 0 : i <= 5 ? 1 : 2);
+  const tierOf = i => (window.Roadmap ? Roadmap.tierOf(i) : 0);
   const prog = window.Roadmap ? Roadmap.load() : {};
   $('ldOpps').innerHTML = (window.Roadmap ? Roadmap.OPPONENTS : []).map((o, i) => `
     <li class="${prog[o.id] >= 1 ? 'beaten' : ''}">

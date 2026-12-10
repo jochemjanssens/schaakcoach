@@ -14,7 +14,7 @@
   'use strict';
 
   const KEYS = {
-    roadmap: 'schaakcoach-roadmap',
+    roadmap: (root.Roadmap && root.Roadmap.KEY) || 'schaakcoach-roadmap2',
     roadmapReset: 'schaakcoach-roadmap-reset',
     puzzles: 'schaakcoach-puzzles',
     history: 'schaakcoach-history',
@@ -120,7 +120,7 @@
   function snapshot() {
     return {
       v: 1,
-      roadmap: read(KEYS.roadmap, {}),
+      roadmap: root.Roadmap ? root.Roadmap.clean(read(KEYS.roadmap, {})) : read(KEYS.roadmap, {}),
       roadmapReset: Number(read(KEYS.roadmapReset, 0)) || 0,
       puzzles: read(KEYS.puzzles, { solved: {}, streak: 0, best: 0 }),
       history: read(KEYS.history, []),
@@ -180,6 +180,7 @@
         if (error) throw error;
         const local = snapshot();
         const remote = row && row.data ? row.data : null;
+        if (remote && root.Roadmap) remote.roadmap = root.Roadmap.clean(remote.roadmap); // oude ladder weglaten
         const merged = remote ? merge(local, remote) : local;
         merged.updatedAt = Math.max(merged.updatedAt, Date.now());
         if (!remote || !same(remote, merged)) {

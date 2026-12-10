@@ -69,10 +69,20 @@ test('engine vindt mat in 1 en slaat een hangende dame', () => {
 
 test('elke tegenstander kiest een legale zet', () => {
   const g = new Chess();
-  for (const o of Roadmap.OPPONENTS.slice(0, 6)) {
+  for (const o of Roadmap.OPPONENTS.slice(0, 10)) {
     const m = Engine.chooseMove(g, o.cfg, [g.key()]);
     assert.ok(g.moves().some(x => sameMove(x, m)), o.name);
   }
+});
+
+test('zwakke tegenstanders laten vaker een gratis dame staan dan sterkere', () => {
+  const h = new Chess('rnb1kbnr/pppp1ppp/8/4p1q1/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 0 1');
+  const takes = o => { let n = 0; for (let i = 0; i < 60; i++) { const m = Engine.chooseMove(h, o.cfg); if (sqName(m.from) + sqName(m.to) === 'f3g5') n++; } return n; };
+  const O = Roadmap.OPPONENTS;
+  const weakest = takes(O[0]), mid = takes(O[4]), strong = takes(O[8]);
+  assert.ok(weakest < 25, `Bram pakt de dame ${weakest}/60`);
+  assert.ok(weakest < mid && mid <= strong, `${weakest} < ${mid} <= ${strong}`);
+  assert.ok(strong > 50, `Joris pakt de dame ${strong}/60`);
 });
 
 test('coach: beste zet, blunder en mat', () => {
@@ -114,8 +124,13 @@ test('roadmap: sterren en vrijspelen', () => {
   assert.equal(Roadmap.starsFor(50, false, true), 1);
   assert.ok(Roadmap.isUnlocked({}, 0));
   assert.ok(!Roadmap.isUnlocked({}, 1));
-  assert.ok(Roadmap.isUnlocked({ piet: 1 }, 1));
-  assert.equal(Roadmap.currentIndex({ piet: 2, lotte: 1 }), 2);
+  assert.equal(Roadmap.OPPONENTS.length, 18);
+  assert.equal(new Set(Roadmap.OPPONENTS.map(o => o.id)).size, 18, 'unieke ids');
+  Roadmap.OPPONENTS.forEach((o, i) => { if (i) assert.ok(o.rating > Roadmap.OPPONENTS[i - 1].rating, 'oplopende sterkte'); });
+  assert.equal(Roadmap.TIERS[Roadmap.TIERS.length - 1].last, 17);
+  assert.deepEqual(Roadmap.clean({ piet: 3, [Roadmap.OPPONENTS[0].id]: 2 }), { [Roadmap.OPPONENTS[0].id]: 2 }, 'oude voortgang vervalt');
+  assert.ok(Roadmap.isUnlocked({ [Roadmap.OPPONENTS[0].id]: 1 }, 1));
+  assert.equal(Roadmap.currentIndex({ [Roadmap.OPPONENTS[0].id]: 2, [Roadmap.OPPONENTS[1].id]: 1 }), 2);
 });
 
 test('puzzels: unieke ids, legale zetten, matpuzzels eindigen in mat', () => {

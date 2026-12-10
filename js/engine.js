@@ -329,6 +329,7 @@
     if (L.depth) {
       const list = rootScores(pos, L.depth);
       if (!list.length) return null;
+      if (L.random && Math.random() < L.random) return list[Math.floor(Math.random() * list.length)].move;
       const best = list[0].score;
       if (best > MATE - 1000) return list[0].move;
       const margin = Math.random() < L.blunder ? L.blunderMargin : L.margin;

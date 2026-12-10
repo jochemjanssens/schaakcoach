@@ -370,6 +370,8 @@ input[type="checkbox"] { accent-color: var(--blue); width: 16px; height: 16px; m
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
+.rm-tier.t3 .rm-tier-mark::before { background: var(--green); border-radius: 50% 0 50% 0; }
+
 .rm-node { position: relative; display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 18px; margin-bottom: 16px; }
 .rm-avatar {
   width: 68px; height: 68px; display: flex; align-items: center; justify-content: center;
@@ -382,6 +384,9 @@ input[type="checkbox"] { accent-color: var(--blue); width: 16px; height: 16px; m
 .rm-avatar.t1 { --tc: var(--yellow); }
 .rm-avatar.t2 { --tc: var(--blue); }
 .rm-avatar.t2::before { inset: 9px; transform: rotate(45deg); }
+.rm-avatar.t3 { --tc: var(--green); }
+.rm-avatar.t3::before { border-radius: 50% 0 50% 0; }
+.rm-rating { font-size: 13px; font-weight: 700; letter-spacing: .04em; color: var(--muted); white-space: nowrap; margin-left: 4px; }
 .rm-avatar .av { position: relative; width: 62%; height: 62%; fill: #fff; stroke: #111114; stroke-width: 1.8; color: #111114; }
 .rm-avatar .lvl {
   position: absolute; right: -6px; bottom: -6px; font-size: 12px; font-weight: 800;

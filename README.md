@@ -23,7 +23,7 @@ en ga naar http://localhost:8765.
   - openingstips: centrum, ontwikkelen, rokeren, niet te vroeg met de dame
 - **Opnieuw proberen** na een fout, met een tip in de goede richting
 - **Wedstrijdpartij** (Feedback: na de partij): geen uitleg, pijlen, evaluatiebalk, hints of terugnemen tijdens het spelen. Na afloop volgt een nabespreking met de belangrijkste momenten, die je zet voor zet op het bord kunt bekijken
-- **Roadmap** met 9 tegenstanders die steeds sterker worden, verdeeld over drie rangen, elk met een eigen leerdoel. Versla er een om de volgende vrij te spelen. Met coach haal je tot twee sterren; ★★★ alleen in een wedstrijdpartij met minstens 85% nauwkeurigheid
+- **Roadmap** met 18 tegenstanders van ongeveer 250 tot 2100 rating (een ruwe schatting, vergelijkbaar met online ratings), verdeeld over vier rangen, elk met een eigen leerdoel. Versla er een om de volgende vrij te spelen. Met coach haal je tot twee sterren; ★★★ alleen in een wedstrijdpartij met minstens 85% nauwkeurigheid
 - **Puzzels** om tactiek te oefenen: mat in 1/2/3, vork, penning, spies, aftrekaanval, hangend stuk, promotie en materiaal winnen. Filter op thema en moeilijkheid, met hint, oplossing en een reeks zonder fouten
 - **Hint** in twee stappen: eerst welk stuk, daarna de zet
 - 4 niveaus voor de tegenstander, spelen met wit of zwart, evaluatiebalk, zet terugnemen

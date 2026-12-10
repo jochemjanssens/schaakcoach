@@ -80,17 +80,13 @@
   function opponentLabel() {
     if (state.mode.type === 'puzzle') return 'Tegenstander';
     const o = roadmapOpp();
-    return o ? `${o.name} (niveau ${state.mode.idx + 1})` : `Computer (${levelName()})`;
+    return o ? `${o.name} (≈ ${o.rating})` : `Computer (${levelName()})`;
   }
   function engineConfig() { const o = roadmapOpp(); return o ? o.cfg : state.level; }
-  const TIERS = [
-    { last: 2, name: 'Rang I', sub: 'Beginners' },
-    { last: 5, name: 'Rang II', sub: 'Gevorderden' },
-    { last: 8, name: 'Rang III', sub: 'Meesters' },
-  ];
+  const TIERS = Roadmap.TIERS;
   function avatarHTML(i) {
     const o = Roadmap.OPPONENTS[i];
-    const tier = TIERS.findIndex(T => i <= T.last);
+    const tier = Roadmap.tierOf(i);
     return `<span class="rm-avatar t${tier}">${pieceSVG(GLYPH_TYPE[o.glyph] || 'p', 'b', 'av')}<span class="lvl">${i + 1}</span></span>`;
   }
 
@@ -283,7 +279,7 @@
     const o = roadmapOpp();
     if (o) {
       $('feedback').innerHTML = `
-        <div class="vs-card">${avatarHTML(state.mode.idx)}<div><p class="fb-headline" style="margin:0">${o.name}</p><div class="note" style="margin:0">Roadmap · niveau ${state.mode.idx + 1} van ${Roadmap.OPPONENTS.length} · jij speelt ${kleur}</div></div></div>
+        <div class="vs-card">${avatarHTML(state.mode.idx)}<div><p class="fb-headline" style="margin:0">${o.name}</p><div class="note" style="margin:0">Roadmap · niveau ${state.mode.idx + 1} van ${Roadmap.OPPONENTS.length} · ≈ ${o.rating} · jij speelt ${kleur}</div></div></div>
         <p>${o.about}</p>
         <div class="tip info"><b>Leerdoel:</b> ${o.goal}</div>
         ${state.blind
@@ -889,7 +885,9 @@
       game, keys, entries,
       startFen: data.startFen || Chess.START_FEN,
       playerColor: data.playerColor === 'b' ? 'b' : 'w',
-      mode: (data.mode && data.mode.type === 'roadmap' && Roadmap.OPPONENTS[data.mode.idx]) ? { type: 'roadmap', idx: data.mode.idx } : { type: 'free' },
+      // roadmap-partij alleen hervatten als het om dezelfde tegenstander gaat (de ladder kan veranderd zijn)
+      mode: (data.mode && data.mode.type === 'roadmap' && Roadmap.OPPONENTS[data.mode.idx] && Roadmap.OPPONENTS[data.mode.idx].id === data.mode.id)
+        ? { type: 'roadmap', idx: data.mode.idx, id: data.mode.id } : { type: 'free' },
       aids: Number(data.aids) || 0,
       blind: !!data.blind, view: null, endHTML: '', gameId: data.gameId || Date.now().toString(36),
       gameUpdatedAt: Number(data.updatedAt) || 0,
@@ -956,13 +954,13 @@
       const btn = !unlocked
         ? `<span class="rm-lock"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="2.5" y="7" width="11" height="8" rx="1"/><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="2"/></svg>Versla eerst ${ops[i - 1].name}</span>`
         : `<button class="btn ${cls === 'current' || playing ? 'primary' : ''}" data-play="${i}">${playing ? 'Verder spelen' : stars ? 'Nog eens' : 'Speel'}</button>`;
-      const T = TIERS.findIndex(T => i <= T.last);
+      const T = Roadmap.tierOf(i);
       const head = (i === 0 || (T > 0 && TIERS[T - 1].last === i - 1))
         ? `<li class="rm-tier t${T}"><span class="rm-tier-mark" aria-hidden="true"></span><span><b>${TIERS[T].name}</b> ${TIERS[T].sub}</span></li>` : '';
       return `${head}<li class="rm-node ${cls}">
         ${avatarHTML(i)}
         <div class="rm-card">
-          <h2>${o.name}</h2>
+          <h2>${o.name} <span class="rm-rating" title="Geschatte speelsterkte">≈ ${o.rating}</span></h2>
           <div class="rm-side"><span class="stars">${starsHTML(stars)}</span>${btn}</div>
           <p>${o.about}</p>
           <p class="rm-goal"><b>Leerdoel:</b> ${o.goal}</p>
@@ -973,7 +971,7 @@
 
   function startRoadmap(i) {
     showView('play');
-    newGame({ type: 'roadmap', idx: i });
+    newGame({ type: 'roadmap', idx: i, id: Roadmap.OPPONENTS[i].id });
   }
 
   const HASH = { play: '', roadmap: '#roadmap', puzzles: '#puzzels', notation: '#notatie', stats: '#statistiek' };
